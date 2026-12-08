@@ -693,9 +693,9 @@
    "primeiro uso" e oferece criar/apontar a planilha.                    */
 const SHEET_ID  = '1Cu0z_V80XRaI-ssOepWySdYakgU-ZrYFk97Sv6-hesw';
 
-/* Planilha de produção, só leitura: é dela que sai o prazo real de
-   fabricação do lote amarrado ao lançamento. */
-const SHEET_PROD = '1PysLxO4MFOk_k1R8neUzIwqNszxE3SxcGH-ofh7eXn4';
+/* Este painel está DESVINCULADO da planilha de produção. O campo Lote é
+   só uma anotação. Para voltar a puxar o cronograma real de lá, basta
+   devolver o id aqui e religar a leitura em refresh().               */
 
 /* Mesmo projeto do Google e mesma origem do painel de produção, então não
    precisa de nova configuração de OAuth. */
@@ -713,8 +713,6 @@ const TABS = {
   parametros:  { name:'Parametros'  },
   usuarios:    { name:'Usuarios'    },
 };
-const TABS_PROD = { producao:{ name:'Producao' }, etapas:{ name:'Etapas' },
-                    receitas:{ name:'Receitas_Etapas' } };
 
 const COLS = {
   Lancamentos: ['Codigo','Cerveja','Estilo','Lote','Data Alvo','Status','Responsavel',
@@ -771,7 +769,6 @@ let usuarioEmail = '';
 let avisouLeitura = false;
 let planilhaPronta = false;       // as abas existem?
 const DB = {};
-const PROD = {};                  // leitura da planilha de produção
 let EQUIPE = {};                  // { EQUIPE: {rotulo, cor, ordem} }
 let PARAM = {};
 let lancSelecionado = null;
@@ -1067,37 +1064,15 @@ function lancamentos(){
 }
 const acharLanc = cod => lancamentos().find(l => key(l.codigo) === key(cod));
 
-/** Janela real de fabricação do lote, lida da planilha de produção. */
-function fabricacao(lote){
-  if (!norm(lote) || !(PROD.producao || []).length) return null;
-  const r = (PROD.producao || []).find(x => key(x['Lote']) === key(lote));
-  if (!r) return null;
-  const ini = parseDate(r['Data Inicial']);
-  if (!ini) return null;
-  const etapas = (PROD.etapas || [])
-    .filter(e => norm(e['Etapa']))
-    .map(e => ({ etapa:key(e['Etapa']), rotulo:norm(e['Etapa']), ordem:n0(e['Ordem'])||99,
-                 dias: paraDias(e['Duracao Padrao'], e['Unidade']) }))
-    .sort((a,b) => a.ordem - b.ordem);
-  const rec = {};
-  (PROD.receitas || []).forEach(x => {
-    const c = key(x['Codigo']), e = key(x['Etapa']);
-    if (!c || !e) return;
-    (rec[c] = rec[c] || {})[e] = paraDias(x['Lead Time'], x['Unidade']);
-  });
-  const meu = rec[key(r['Codigo'])];
-  const lista = etapas
-    .filter(e => meu ? meu[e.etapa] !== undefined : true)
-    .map(e => ({ ...e, dias: meu ? meu[e.etapa] : e.dias }))
-    .filter(e => e.dias > 0);
-  if (!lista.length) return null;
-  const total = lista.reduce((s,e) => s + e.dias, 0);
-  return { ini, fim: addDias(ini, total), etapas: lista, status: norm(r['Status']),
-           tanque: norm(r['Tanque']) };
-}
-function paraDias(valor, unidade){
-  const v = num(valor); if (v == null) return 0;
-  return key(unidade).indexOf('HORA') === 0 ? v / 24 : v;
+/** Janela da produção segundo as tarefas deste painel: da primeira que
+    começa até a última que vence. Enquanto o painel está desvinculado da
+    planilha de produção, é daqui que sai o prazo de fabricação. */
+function janelaProducao(l){
+  const ts = l.tarefas.filter(t => t.equipe === 'PRODUCAO' && (t.inicioD || t.prazoD));
+  if (!ts.length) return null;
+  const ini = ts.reduce((m,t) => { const d = t.inicioD || t.prazoD; return !m || d < m ? d : m; }, null);
+  const fim = ts.reduce((m,t) => { const d = t.prazoD || t.inicioD; return !m || d > m ? d : m; }, null);
+  return { ini, fim, total: ts.length, feitas: ts.filter(t => t.feita).length };
 }
 
 function ehAdmin(){ return key(usuarioEmail) === key(ADMIN); }
@@ -1297,24 +1272,27 @@ function renderDetalhe(){
       ${b && norm(b['Aprovado Por']) ? `<p class="hint">Aprovado por ${esc(b['Aprovado Por'])} em ${esc(b['Data Aprovacao'])}.</p>` : ''}
     </div>`;
 
-  /* ---- fabricação, lida do painel de produção ---- */
-  const fab = fabricacao(l['Lote']);
+  /* ---- fabricação, pelas tarefas da equipe de produção ---- */
+  const fab = janelaProducao(l);
   const fabHtml = `
     <div class="det-sec">
-      <h4>Prazo de fabricação</h4>
-      ${!norm(l['Lote'])
-        ? '<p class="hint">Nenhum lote amarrado a este lançamento. Preencha o campo <b>Lote</b> para o painel puxar o cronograma real da produção.</p>'
-        : !fab
-          ? `<p class="hint">O lote <b>${esc(l['Lote'])}</b> não foi encontrado no painel de produção, ou está sem data inicial.</p>`
-          : `<div class="brief-campo"><div class="rot">Janela do lote ${esc(l['Lote'])}</div>
-               <div class="val">${fmtDate(fab.ini)} → ${fmtDate(fab.fim)}${fab.tanque ? ' · tanque ' + esc(fab.tanque) : ''}</div></div>
-             <div class="brief-campo"><div class="rot">Folga até o lançamento</div>
-               <div class="val">${l.alvo
-                 ? (diffDias(fab.fim, l.alvo) >= 0
-                     ? `${diffDias(fab.fim, l.alvo)} dias entre o envase e o lançamento`
-                     : `<span style="color:var(--red)">o envase cai ${Math.abs(diffDias(fab.fim, l.alvo))} dias DEPOIS do lançamento</span>`)
-                 : 'defina a data alvo do lançamento'}</div></div>
-             <p class="hint">Vem direto da planilha de produção — mudou lá, muda aqui.</p>`}
+      <h4>Produção</h4>
+      <div class="brief-campo"><div class="rot">Lote</div>
+        <div class="val${norm(l['Lote']) ? '' : ' vazio'}">${norm(l['Lote']) ? esc(l['Lote']) : 'não informado'}</div></div>
+      <div class="brief-campo"><div class="rot">Volume e canal</div>
+        <div class="val">${norm(l['Volume (L)']) ? esc(l['Volume (L)']) + ' L' : '—'}${norm(l['Canal']) ? ' · ' + esc(l['Canal']) : ''}</div></div>
+      ${!fab
+        ? '<p class="hint">Sem tarefas de produção ainda. Gere as tarefas do modelo para o painel calcular a janela de fabricação.</p>'
+        : `<div class="brief-campo"><div class="rot">Janela de fabricação</div>
+             <div class="val">${fmtDate(fab.ini)} → ${fmtDate(fab.fim)} · ${fab.feitas}/${fab.total} etapas feitas</div></div>
+           <div class="brief-campo"><div class="rot">Folga até o lançamento</div>
+             <div class="val">${l.alvo
+               ? (diffDias(fab.fim, l.alvo) >= 0
+                   ? `${diffDias(fab.fim, l.alvo)} dias entre a última etapa e o lançamento`
+                   : `<span style="color:var(--red)">a última etapa cai ${Math.abs(diffDias(fab.fim, l.alvo))} dias DEPOIS do lançamento</span>`)
+               : 'defina a data alvo do lançamento'}</div></div>`}
+      <p class="hint">Calculado pelas tarefas da equipe de Produção deste painel.
+        O painel de produção da cervejaria segue separado.</p>
     </div>`;
 
   /* ---- tarefas por equipe ---- */
@@ -1579,7 +1557,6 @@ function openLancModal(row){
   if (!podeEditar) return toast('Sua conta não tem permissão para editar.', false);
   const r = row ? (DB.lancamentos || []).find(x => x._row === row) : null;
   const g = c => r ? norm(r[c]) : '';
-  const lotes = (PROD.producao || []).map(p => norm(p['Lote'])).filter(Boolean);
 
   document.getElementById('lancTitle').textContent = r ? `Lançamento ${g('Codigo')}` : 'Novo lançamento';
   document.getElementById('lancForm').dataset.row = row || '';
@@ -1587,7 +1564,7 @@ function openLancModal(row){
     campo('Codigo','text', r ? g('Codigo') : proximoCodigo()),
     campo('Cerveja','text', g('Cerveja')),
     campo('Estilo','text', g('Estilo')),
-    campo('Lote','select', g('Lote'), lotes),
+    campo('Lote','text', g('Lote')),
     campo('Data Alvo','date', g('Data Alvo') ? toISO(parseDate(g('Data Alvo'))) : ''),
     campo('Status','select', r ? g('Status') : 'BRIEFING', STATUS_LANC),
     campo('Responsavel','select', g('Responsavel'), nomesPessoas()),
@@ -2170,7 +2147,6 @@ function handleAuthClick(){
     google.accounts.oauth2.revoke(accessToken, () => {});
     accessToken = null; podeEditar = false; usuarioEmail = '';
     Object.keys(DB).forEach(k => delete DB[k]);
-    Object.keys(PROD).forEach(k => delete PROD[k]);
     applyEditingUI();
     gateMsg('Você saiu do painel.');
     return;
@@ -2196,11 +2172,6 @@ async function refresh(){
   if (!accessToken) return;
   try {
     Object.assign(DB, await lerPlanilha(SHEET_ID, TABS));
-
-    /* A planilha de produção é opcional: se esta conta não tiver acesso a ela,
-       o painel continua funcionando, só sem o prazo real de fabricação. */
-    try { Object.assign(PROD, await lerPlanilha(SHEET_PROD, TABS_PROD)); }
-    catch(e){ console.warn('Sem acesso à planilha de produção:', e.message); }
 
     planilhaPronta = !(DB._faltando || []).length;
     renderTudo();
