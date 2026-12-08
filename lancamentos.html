@@ -1,0 +1,2249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geezer — Lançamentos</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{
+    --bg:#0b0e17; --panel:#111726; --panel2:#171f33; --panel3:#1d2740;
+    --border:#232b42; --border2:#2e3a58;
+    --txt:#e8ecf5; --txt2:#95a0c4; --txt3:#6c769b;
+    --accent:#4f8cff; --green:#2fd08a; --amber:#f5b942; --red:#f5615c;
+
+    /* Paleta categórica validada (passo escuro) — etapas do processo */
+    --et1:#3987e5; --et2:#d95926; --et3:#199e70; --et4:#c98500;
+    --et5:#d55181; --et6:#008300; --et7:#9085e9;
+    /* Fluxo de caixa: par divergente entrada/saída */
+    --serie-entrada:#3987e5; --serie-saida:#e66767;
+
+    --radius:12px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ max-width:100%; overflow-x:hidden; }
+  body{
+    margin:0; background:var(--bg); color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:14px; line-height:1.45;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;
+    padding:16px 26px; border-bottom:1px solid var(--border); background:var(--panel);
+    position:sticky; top:0; z-index:30;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-mark{
+    width:38px; height:38px; border-radius:10px; flex:none;
+    background:linear-gradient(150deg,#f0b429,#c96a1f);
+    display:flex; align-items:center; justify-content:center; font-size:19px;
+  }
+  header h1{ margin:0; font-size:17px; letter-spacing:-.01em; }
+  header .sub{ color:var(--txt2); font-size:12px; margin-top:1px; }
+  .right-controls{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .btn{
+    background:var(--panel2); border:1px solid var(--border2); color:var(--txt);
+    border-radius:9px; padding:8px 14px; font-size:13px; cursor:pointer;
+    font-family:inherit; transition:border-color .15s, background .15s;
+  }
+  .btn:hover{ border-color:var(--accent); }
+  .btn-primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn-primary:hover{ background:#3d7bf0; }
+  .badge-readonly{ background:rgba(149,160,196,.16); color:var(--txt2); padding:3px 9px; border-radius:20px; font-size:10.5px; margin-left:8px; letter-spacing:.03em; vertical-align:middle; }
+  .badge-edit{ background:rgba(47,208,138,.16); color:var(--green); padding:3px 9px; border-radius:20px; font-size:10.5px; margin-left:8px; letter-spacing:.03em; vertical-align:middle; }
+  .status{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--txt2); }
+  .dot{ width:8px; height:8px; border-radius:50%; background:var(--green); flex:none; }
+  .dot.err{ background:var(--red); }
+
+  /* ---------- Nav ---------- */
+  nav{
+    display:flex; gap:2px; padding:0 26px; border-bottom:1px solid var(--border);
+    background:var(--panel); overflow-x:auto; position:sticky; top:71px; z-index:29;
+  }
+  nav button{
+    background:none; border:none; border-bottom:2px solid transparent; color:var(--txt2);
+    padding:11px 15px; font-size:13px; cursor:pointer; white-space:nowrap; font-family:inherit;
+  }
+  nav button:hover{ color:var(--txt); }
+  nav button.active{ color:var(--txt); border-bottom-color:var(--accent); }
+
+  main{ padding:22px 26px 70px; max-width:1680px; margin:0 auto; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ---------- KPIs ---------- */
+  .kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); gap:12px; margin-bottom:18px; }
+  .kpi{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; }
+  .kpi .label{ color:var(--txt2); font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; }
+  .kpi .value{ font-size:22px; font-weight:650; margin-top:5px; letter-spacing:-.02em; }
+  .kpi .foot{ color:var(--txt3); font-size:11.5px; margin-top:3px; }
+  .kpi .value.pos{ color:var(--green); }
+  .kpi .value.neg{ color:var(--red); }
+  .kpi .value.warn{ color:var(--amber); }
+
+  /* ---------- Painéis ---------- */
+  .panel{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:18px; margin-bottom:16px; }
+  .panel h2{
+    margin:0 0 4px; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--txt2);
+  }
+  .panel .hint{ color:var(--txt3); font-size:12px; margin:0 0 14px; }
+  .panel-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:1100px){ .grid2{ grid-template-columns:1fr; } }
+
+  /* ---------- Tanques ---------- */
+  .tanks{ display:grid; grid-template-columns:repeat(auto-fill,minmax(212px,1fr)); gap:14px; }
+  .tank-card{
+    background:var(--panel2); border:1px solid var(--border); border-radius:var(--radius);
+    padding:13px 13px 15px; display:flex; flex-direction:column;
+  }
+  .tank-card.free{ opacity:.75; }
+  .tank-top{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:2px; }
+  .tank-name{ font-weight:650; font-size:15px; letter-spacing:.01em; }
+  .tank-cap{ color:var(--txt3); font-size:11.5px; }
+  .tank-svg{ display:block; margin:2px auto 6px; }
+  .tank-beer{ font-weight:600; font-size:13.5px; line-height:1.3; }
+  .tank-meta{ color:var(--txt2); font-size:11.5px; margin-top:1px; }
+  .stage-pill{
+    display:inline-flex; align-items:center; gap:6px; margin-top:8px;
+    padding:3px 9px 3px 7px; border-radius:20px; font-size:11px; font-weight:600;
+    background:var(--panel3); border:1px solid var(--border2);
+  }
+  .stage-dot{ width:8px; height:8px; border-radius:50%; flex:none; }
+  .bar{ height:5px; background:var(--panel3); border-radius:3px; margin-top:9px; overflow:hidden; }
+  .bar > span{ display:block; height:100%; border-radius:3px; background:var(--accent); }
+  .tank-foot{ color:var(--txt2); font-size:11.5px; margin-top:6px; }
+  .tank-foot b{ color:var(--txt); font-weight:600; }
+  .queue{ margin-top:9px; padding-top:9px; border-top:1px solid var(--border); }
+  .queue-lbl{ color:var(--txt3); font-size:10px; text-transform:uppercase; letter-spacing:.05em; }
+  .chip{
+    display:flex; align-items:center; gap:6px; margin-top:5px; width:100%;
+    background:var(--panel3); border:1px solid var(--border2); border-radius:7px;
+    padding:4px 7px; font-size:11.5px; font-family:inherit; color:inherit;
+    text-align:left; cursor:pointer; transition:border-color .15s, background .15s;
+  }
+  .chip:hover{ border-color:var(--accent); background:var(--panel2); }
+  .chip:hover .nm{ color:var(--accent); }
+  .chip .nm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* linha "Próxima: X em dd/mm" dos tanques livres, também clicável */
+  .prox-btn{
+    background:none; border:none; padding:0; font:inherit; color:var(--txt2);
+    text-align:left; cursor:pointer; margin-top:6px; font-size:11.5px;
+  }
+  .prox-btn b{ color:var(--txt); }
+  .prox-btn:hover b{ color:var(--accent); text-decoration:underline; }
+  .chip .sw{ width:9px; height:9px; border-radius:2px; flex:none; }
+  .chip .dt{ margin-left:auto; color:var(--txt3); font-size:11px; white-space:nowrap; }
+
+  /* ---------- Timeline ---------- */
+  .tl-wrap{ overflow-x:auto; padding-bottom:6px; }
+  .tl{ position:relative; min-width:100%; }
+  .tl-row{ display:flex; align-items:stretch; border-bottom:1px solid var(--border); }
+  .tl-row:last-child{ border-bottom:none; }
+  .tl-label{
+    width:118px; flex:none; padding:10px 12px; font-size:12.5px; font-weight:600;
+    position:sticky; left:0; background:var(--panel); z-index:2; border-right:1px solid var(--border);
+  }
+  .tl-label small{ display:block; color:var(--txt3); font-weight:400; font-size:11px; }
+  .tl-track{ position:relative; flex:1; min-height:62px; }
+  .tl-head .tl-track{ min-height:34px; }
+  .tl-month{
+    position:absolute; top:0; height:34px; border-left:1px solid var(--border2);
+    padding:17px 0 0 6px; font-size:11px; color:var(--txt2); text-transform:uppercase; letter-spacing:.05em;
+  }
+  .tl-grid{ position:absolute; top:0; bottom:0; width:1px; background:var(--border); }
+  .tl-grid.week{ background:var(--border2); }
+  .tl-today{ position:absolute; top:0; bottom:0; width:2px; background:var(--amber); z-index:3; }
+  .tl-today-lbl{
+    position:absolute; top:1px; font-size:10px; color:#0b0e17; background:var(--amber);
+    padding:1px 5px; border-radius:4px; font-weight:700; transform:translateX(-50%); z-index:4;
+  }
+  .tl-bar{ position:absolute; top:23px; height:30px; display:flex; z-index:1; }
+  .tl-name{
+    position:absolute; top:4px; font-size:10.5px; font-weight:700; color:var(--txt2);
+    white-space:nowrap; letter-spacing:.01em; z-index:1;
+  }
+  .tl-seg{ height:100%; overflow:hidden; margin-right:2px; position:relative; }
+  .tl-seg:first-child{ border-radius:5px 0 0 5px; }
+  .tl-seg:last-child{ border-radius:0 5px 5px 0; margin-right:0; }
+  .tl-seg:only-child{ border-radius:5px; }
+  .tl-seg span{
+    position:absolute; inset:0; display:flex; align-items:center; padding:0 5px;
+    font-size:10px; font-weight:700; white-space:nowrap;
+  }
+  .tl-bar.planned{ opacity:.62; }
+  .tl-bar.planned::after{
+    content:""; position:absolute; inset:0; border:1px dashed rgba(255,255,255,.55); border-radius:5px;
+  }
+  .legend{ display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; }
+  .legend-item{ display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--txt2); }
+  .legend-sw{ width:11px; height:11px; border-radius:3px; flex:none; }
+
+  /* ---------- Tabelas ---------- */
+  .table-scroll{ overflow:auto; max-height:560px; border-radius:8px; }
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  th,td{ padding:8px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th{
+    color:var(--txt2); font-weight:600; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+    position:sticky; top:0; background:var(--panel); z-index:2;
+  }
+  tbody tr:hover td{ background:var(--panel2); }
+  td.num, th.num{ text-align:right; font-variant-numeric:tabular-nums; }
+  td.empty{ color:var(--txt3); text-align:center; padding:26px; }
+  tr.total td{ font-weight:700; border-top:1px solid var(--border2); background:var(--panel2); }
+  tr.sub td{ color:var(--txt2); }
+
+  .badge{ display:inline-block; padding:2.5px 8px; border-radius:20px; font-size:10.5px; font-weight:600; }
+  .badge.ok{ background:rgba(47,208,138,.16); color:var(--green); }
+  .badge.warn{ background:rgba(245,185,66,.16); color:var(--amber); }
+  .badge.err{ background:rgba(245,97,92,.16); color:var(--red); }
+  .badge.info{ background:rgba(79,140,255,.16); color:var(--accent); }
+  .badge.mute{ background:rgba(149,160,196,.14); color:var(--txt2); }
+  .icon-btn{ padding:3px 7px; font-size:12px; line-height:1.2; }
+
+  /* ---------- Gráfico fluxo de caixa ---------- */
+  .chart{
+    display:flex; align-items:flex-end; gap:10px; height:196px; padding:18px 4px 0;
+    border-bottom:1px solid var(--border2); position:relative; overflow-x:auto;
+  }
+  .chart-max{
+    position:absolute; top:0; left:0; right:0; border-top:1px dashed var(--border2);
+    font-size:10.5px; color:var(--txt3); padding-top:2px;
+  }
+  .chart-col{ flex:0 0 92px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:6px; height:100%; }
+  .chart-pair{ display:flex; align-items:flex-end; gap:3px; width:100%; height:100%; justify-content:center; }
+  .chart-bar{ width:38%; max-width:30px; border-radius:4px 4px 0 0; min-height:2px; position:relative; cursor:default; }
+  .chart-x{ font-size:11px; color:var(--txt2); white-space:nowrap; }
+
+  /* ---------- Filtros ---------- */
+  .filters{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .filters label{ font-size:11.5px; color:var(--txt2); }
+  select,input[type=text],input[type=date],input[type=number]{
+    background:var(--panel2); border:1px solid var(--border2); color:var(--txt);
+    border-radius:8px; padding:7px 9px; font-size:13px; font-family:inherit;
+  }
+  select:focus,input:focus{ outline:2px solid var(--accent); outline-offset:-1px; }
+
+  /* ---------- Modais ---------- */
+  .overlay{
+    display:none; position:fixed; inset:0; background:rgba(4,7,14,.7);
+    align-items:center; justify-content:center; z-index:60; padding:20px;
+  }
+  .overlay.open{ display:flex; }
+  .modal{
+    background:var(--panel); border:1px solid var(--border2); border-radius:14px;
+    width:100%; max-width:620px; max-height:88vh; overflow:auto; padding:22px 24px;
+  }
+  .modal h3{ margin:0 0 4px; font-size:17px; }
+  .modal .modal-sub{ color:var(--txt2); font-size:12.5px; margin-bottom:18px; }
+  .field-grid{ display:grid; grid-template-columns:1fr 1fr; gap:13px; }
+  @media (max-width:560px){ .field-grid{ grid-template-columns:1fr; } }
+  .field-row label{ display:block; font-size:10.5px; color:var(--txt2); text-transform:uppercase; letter-spacing:.04em; margin-bottom:5px; }
+  .field-row input, .field-row select{ width:100%; }
+  .field-row.wide{ grid-column:1 / -1; }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:20px; }
+
+  /* ---------- Tela de bloqueio (login obrigatorio) ---------- */
+  body.locked > header .right-controls > *:not(#authBtn),
+  body.locked > nav, body.locked > main{ display:none !important; }
+  .gate{
+    display:none; position:fixed; inset:0; z-index:70; padding:24px;
+    align-items:center; justify-content:center; background:var(--bg);
+  }
+  body.locked .gate{ display:flex; }
+  .gate-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:16px;
+    padding:34px 32px; max-width:440px; width:100%; text-align:center;
+  }
+  .gate-card .brand-mark{ margin:0 auto 16px; width:52px; height:52px; font-size:26px; }
+  .gate-card h1{ margin:0 0 8px; font-size:20px; letter-spacing:-.01em; }
+  .gate-card p{ color:var(--txt2); font-size:13.5px; margin:0 0 22px; line-height:1.55; }
+  .gate-card .btn{ padding:11px 22px; font-size:14px; }
+  .gate-msg{ margin-top:18px; font-size:13px; color:var(--txt2); line-height:1.55; }
+  .gate-nota{
+    margin:22px auto 0; max-width:390px; font-size:12px; line-height:1.55;
+    color:var(--txt3); border-top:1px solid var(--line); padding-top:16px;
+  }
+  .gate-nota b{ color:var(--txt2); font-weight:600; }
+  .gate-links{ margin:12px 0 0; font-size:11.5px; }
+  .gate-links a{ color:var(--txt3); text-decoration:none; }
+  .gate-links a:hover{ color:var(--txt2); text-decoration:underline; }
+  .gate-msg.err{ color:var(--red); }
+
+  /* ---------- Gerenciar acessos ---------- */
+  .acesso-item{
+    display:flex; align-items:center; gap:10px; padding:10px 2px;
+    border-bottom:1px solid var(--border); font-size:13px;
+  }
+  .acesso-item:last-child{ border-bottom:none; }
+  .acesso-mail{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .acesso-mail small{ display:block; color:var(--txt3); font-size:11px; }
+  .add-row{ display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .add-row .grow{ flex:1 1 210px; }
+  .check{ display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--txt2); margin-top:12px; }
+  .sep{ border:none; border-top:1px solid var(--border); margin:18px 0 14px; }
+
+  /* ---------- Semáforo de custeio ---------- */
+  .semaforo{
+    display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:20px;
+    font-size:10px; font-weight:700; letter-spacing:.03em;
+  }
+  .semaforo.sem{ background:rgba(245,97,92,.16); color:var(--red); }
+  .semaforo.ok{  background:rgba(47,208,138,.16); color:var(--green); }
+  .semaforo .luz{ width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
+  .tank-card.sem-custeio{ border-color:rgba(245,97,92,.5); }
+  tr.sem-custeio td:first-child b{ color:var(--red); }
+
+  /* ---------- Botões dentro do card do tanque ---------- */
+  .beer-btn{
+    display:block; width:100%; text-align:left; background:none; border:none; padding:0;
+    font-family:inherit; color:inherit; cursor:pointer;
+  }
+  .beer-btn:hover .tank-beer{ color:var(--accent); text-decoration:underline; }
+  .tank-actions{ margin-top:10px; }
+  .tank-actions .btn{ width:100%; padding:6px 10px; font-size:12px; }
+
+  /* ---------- Blocos da ficha de composição ---------- */
+  .bloco{
+    border:1px solid var(--border); border-radius:11px; overflow:hidden; margin-bottom:12px;
+    background:var(--panel2);
+  }
+  .bloco-head{
+    display:flex; align-items:center; gap:10px; padding:10px 13px;
+    background:var(--panel3); border-bottom:1px solid var(--border);
+  }
+  .bloco-nome{ font-size:11.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+  .bloco-tag{ width:9px; height:9px; border-radius:3px; flex:none; }
+  .bloco-tot{ margin-left:auto; font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .bloco-pct{ font-size:11.5px; color:var(--txt2); width:52px; text-align:right; font-variant-numeric:tabular-nums; }
+  .bloco table{ font-size:12.5px; }
+  .bloco th{ background:var(--panel2); }
+  .bloco td, .bloco th{ padding:7px 13px; }
+  .bloco tbody tr:last-child td{ border-bottom:none; }
+
+  /* ---------- Detalhe do lote ---------- */
+  .det-sec{ margin-top:20px; }
+  .det-sec h4{
+    margin:0 0 10px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--txt2);
+  }
+
+  /* ---------- Ficha de composição ---------- */
+  .modal.wide{ max-width:860px; }
+  .comp-head{ display:grid; grid-template-columns:repeat(auto-fit,minmax(126px,1fr)); gap:10px; margin-bottom:18px; }
+  .comp-kpi{ background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+  .comp-kpi .label{ color:var(--txt2); font-size:10px; text-transform:uppercase; letter-spacing:.05em; }
+  .comp-kpi .value{ font-size:16px; font-weight:650; margin-top:3px; }
+  .grupo-lbl td{ background:var(--panel2); color:var(--txt2); font-size:10.5px;
+    text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+  .barra-custo{ height:4px; border-radius:2px; background:var(--accent); min-width:2px; }
+  .row-click{ cursor:pointer; }
+
+  #toastBox{ position:fixed; bottom:20px; right:20px; display:flex; flex-direction:column; gap:8px; z-index:80; }
+  .toast{
+    background:var(--panel2); border:1px solid var(--border2); border-left:4px solid var(--accent);
+    color:var(--txt); padding:11px 16px; border-radius:9px; font-size:13px; max-width:340px;
+  }
+  .toast.ok{ border-left-color:var(--green); }
+  .toast.err{ border-left-color:var(--red); }
+
+  .tip{
+    position:fixed; z-index:90; pointer-events:none; display:none;
+    background:#060a12; border:1px solid var(--border2); border-radius:9px;
+    padding:9px 11px; font-size:12px; max-width:280px; box-shadow:0 8px 26px rgba(0,0,0,.5);
+  }
+  .tip.show{ display:block; }
+  .tip b{ display:block; margin-bottom:3px; font-size:12.5px; }
+  .tip .r{ color:var(--txt2); }
+
+  @media (max-width:640px){
+    header{ padding:13px 15px; } nav{ padding:0 15px; top:auto; position:static; }
+    main{ padding:15px 13px 50px; }
+    .right-controls .btn{ flex:1 1 auto; text-align:center; }
+  }
+
+  /* ---- específico dos lançamentos ---- */
+  .cards-lanc{ display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); }
+  .card-lanc{
+    background:var(--panel2); border:1px solid var(--border); border-radius:var(--radius);
+    padding:15px 16px 13px; cursor:pointer; transition:border-color .15s, transform .15s;
+  }
+  .card-lanc:hover{ border-color:var(--border2); transform:translateY(-1px); }
+  .card-lanc.sel{ border-color:var(--accent); }
+  .cl-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .cl-nome{ font-weight:700; font-size:15px; letter-spacing:-.01em; }
+  .cl-sub{ color:var(--txt3); font-size:11.5px; margin-top:2px; }
+  .cl-data{ text-align:right; font-size:11.5px; color:var(--txt2); white-space:nowrap; }
+  .cl-data b{ display:block; font-size:16px; color:var(--txt); }
+  .cl-equipes{ margin-top:13px; display:flex; flex-direction:column; gap:7px; }
+  .cl-eq{ display:flex; align-items:center; gap:8px; font-size:11.5px; }
+  .cl-eq .nome{ width:92px; color:var(--txt2); flex:none; }
+  .cl-eq .trilho{ display:block; flex:1; height:7px; border-radius:4px;
+                  background:var(--panel3); overflow:hidden; }
+  .cl-eq .cheio{ display:block; height:100%; border-radius:4px; }
+  .cl-eq .cnt{ width:46px; text-align:right; color:var(--txt3); flex:none; }
+  .cl-rodape{ margin-top:12px; padding-top:10px; border-top:1px solid var(--border);
+              display:flex; justify-content:space-between; font-size:11.5px; color:var(--txt3); }
+
+  .eq-pill{ display:inline-block; padding:2px 9px; border-radius:999px;
+            font-size:10.5px; font-weight:700; letter-spacing:.04em; }
+  .acao{ color:var(--txt2); font-size:12px; margin-top:3px; }
+  .det-grid{ display:grid; gap:16px; grid-template-columns:1fr 1fr; }
+  @media (max-width:900px){ .det-grid{ grid-template-columns:1fr; } }
+  .brief-campo{ margin-bottom:13px; }
+  .brief-campo .rot{ font-size:10.5px; letter-spacing:.07em; text-transform:uppercase;
+                     color:var(--txt3); margin-bottom:3px; }
+  .brief-campo .val{ color:var(--txt); font-size:13.5px; line-height:1.55; white-space:pre-wrap; }
+  .field-row textarea{
+    width:100%; background:var(--panel3); border:1px solid var(--border2); color:var(--txt);
+    border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; resize:vertical;
+  }
+  .field-row textarea:focus{ outline:none; border-color:var(--accent); }
+  .vazio{ color:var(--txt3); font-style:italic; }
+  .barra-eq{ display:flex; height:8px; border-radius:5px; overflow:hidden; background:var(--panel3); }
+  .barra-eq div{ height:100%; }
+
+  /* Agenda: uma faixa por equipe, empilhadas dentro da linha do lançamento. */
+  #agenda .tl-row:not(.tl-head) .tl-track{ min-height:70px; }
+  .ag-bar{
+    position:absolute; height:11px; border-radius:4px; overflow:hidden;
+    display:flex; align-items:center; z-index:1;
+  }
+  .ag-bar span{ font-size:9.5px; font-weight:700; padding-left:5px; white-space:nowrap; }
+  .ag-marco{
+    position:absolute; top:50%; width:11px; height:11px; z-index:3;
+    transform:translateY(-50%) rotate(45deg);
+    background:var(--accent); border:1px solid #0b0f1a;
+  }
+</style>
+</head>
+<body class="locked">
+
+<header>
+  <div class="brand">
+    <div class="brand-mark">🚀</div>
+    <div>
+      <h1>Geezer · Lançamentos <span class="badge-readonly" id="modeBadge">SOMENTE LEITURA</span></h1>
+      <div class="sub" id="sourceLabel">carregando…</div>
+    </div>
+  </div>
+  <div class="right-controls">
+    <button class="btn btn-primary" id="novoLancBtn" style="display:none;" onclick="openLancModal(0)">+ Lançamento</button>
+    <button class="btn" id="prepararBtn" style="display:none;" onclick="prepararPlanilha()">Preparar planilha</button>
+    <a class="btn" id="sheetBtn" style="display:none;text-decoration:none;" target="_blank" rel="noopener">Abrir planilha</a>
+    <button class="btn" id="authBtn" onclick="handleAuthClick()">Entrar com Google</button>
+    <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">conectando…</span></div>
+  </div>
+</header>
+
+<nav id="nav">
+  <button class="active" data-view="v-painel">Painel</button>
+  <button data-view="v-lanc">Lançamentos</button>
+  <button data-view="v-tarefas">Tarefas</button>
+  <button data-view="v-agenda">Agenda</button>
+  <button data-view="v-cadastros">Cadastros</button>
+</nav>
+
+<main>
+
+  <!-- ============ PAINEL ============ -->
+  <section class="view active" id="v-painel">
+    <div class="kpis" id="kpiPainel"></div>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Lançamentos em andamento</h2>
+          <p class="hint">Cada cartão mostra as quatro frentes correndo em paralelo e quanto já está feito em cada uma.
+            Vermelho na contagem quer dizer tarefa vencida.</p>
+        </div>
+        <select id="pfStatus" onchange="renderPainel()" style="max-width:190px"></select>
+      </div>
+      <div class="cards-lanc" id="cardsLanc"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Precisa de atenção</h2>
+          <p class="hint">Tarefas vencidas ou que vencem nos próximos 7 dias, de todas as equipes.</p>
+        </div>
+      </div>
+      <div class="table-scroll"><table id="tblAtencao"><thead><tr id="thAtencao"></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ LANÇAMENTOS ============ -->
+  <section class="view" id="v-lanc">
+    <div class="filters">
+      <label for="lfBusca">Buscar</label>
+      <input id="lfBusca" type="search" placeholder="cerveja, código ou lote" oninput="renderLista()" style="min-width:220px">
+      <label for="lfStatus">Status</label>
+      <select id="lfStatus" onchange="renderLista()"></select>
+      <button class="btn" onclick="limparFiltrosLanc()">Limpar</button>
+    </div>
+
+    <div class="panel">
+      <div class="table-scroll"><table id="tblLanc"><thead><tr id="thLanc"></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel" id="painelDetalhe">
+      <div class="panel-head">
+        <div>
+          <h2 id="detTitulo">Detalhe do lançamento</h2>
+          <p class="hint" id="detSub">Clique em um lançamento acima para abrir o briefing e as tarefas das equipes.</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="btnBriefing" style="display:none;" onclick="openBriefModal()">Editar briefing</button>
+          <button class="btn" id="btnGerar" style="display:none;" onclick="gerarTarefas()">Gerar tarefas do modelo</button>
+          <button class="btn" id="btnNovaTarefa" style="display:none;" onclick="openTarefaModal(0)">+ Tarefa</button>
+        </div>
+      </div>
+      <div id="detCorpo"><p class="hint">Nenhum lançamento selecionado.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ TAREFAS ============ -->
+  <section class="view" id="v-tarefas">
+    <div class="kpis" id="kpiTarefas"></div>
+    <div class="filters">
+      <label for="tfLanc">Lançamento</label>
+      <select id="tfLanc" onchange="renderTarefas()"></select>
+      <label for="tfEquipe">Equipe</label>
+      <select id="tfEquipe" onchange="renderTarefas()"></select>
+      <label for="tfResp">Responsável</label>
+      <select id="tfResp" onchange="renderTarefas()"></select>
+      <label for="tfStatus">Status</label>
+      <select id="tfStatus" onchange="renderTarefas()"></select>
+      <label class="check"><input type="checkbox" id="tfAtraso" onchange="renderTarefas()"> Só atrasadas</label>
+      <button class="btn" onclick="limparFiltrosTarefas()">Limpar</button>
+    </div>
+    <div class="panel">
+      <div class="table-scroll"><table id="tblTarefas"><thead><tr id="thTarefas"></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ AGENDA ============ -->
+  <section class="view" id="v-agenda">
+    <div class="filters">
+      <label for="agRange">Janela</label>
+      <select id="agRange" onchange="renderAgenda()">
+        <option value="60">60 dias</option>
+        <option value="120" selected>120 dias</option>
+        <option value="180">180 dias</option>
+        <option value="365">1 ano</option>
+      </select>
+      <label for="agZoom">Zoom</label>
+      <select id="agZoom" onchange="renderAgenda()">
+        <option value="6">Compacto</option>
+        <option value="10" selected>Normal</option>
+        <option value="18">Amplo</option>
+      </select>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Agenda dos lançamentos</h2>
+          <p class="hint">Uma linha por lançamento, uma barra por equipe. O losango marca a data do lançamento.</p>
+        </div>
+      </div>
+      <div class="tl-wrap"><div class="tl" id="agenda"></div></div>
+      <div class="legend" id="legendaEquipes"></div>
+    </div>
+  </section>
+
+  <!-- ============ CADASTROS ============ -->
+  <section class="view" id="v-cadastros">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Equipes</h2>
+          <p class="hint">As frentes que correm em paralelo em cada lançamento. A cor aparece na agenda e nos cartões.</p>
+        </div>
+        <button class="btn btn-primary" id="novaEquipeBtn" style="display:none;" onclick="openEquipeModal(0)">+ Equipe</button>
+      </div>
+      <div class="table-scroll"><table id="tblEquipes"><thead><tr id="thEquipes"></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Pessoas</h2>
+          <p class="hint">Quem executa. O Chat ID do Telegram é o que permite o robô cobrar a pessoa direto —
+            ela precisa falar com o bot uma vez antes.</p>
+        </div>
+        <button class="btn btn-primary" id="novaPessoaBtn" style="display:none;" onclick="openPessoaModal(0)">+ Pessoa</button>
+      </div>
+      <div class="table-scroll"><table id="tblPessoas"><thead><tr id="thPessoas"></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Modelo de tarefas</h2>
+          <p class="hint">O roteiro padrão de um lançamento. Ao criar um lançamento com data alvo, o painel gera
+            estas tarefas contando para trás a partir da data — e você ajusta o que for diferente.</p>
+        </div>
+        <button class="btn btn-primary" id="novoModeloBtn" style="display:none;" onclick="openModeloModal(0)">+ Tarefa no modelo</button>
+      </div>
+      <div class="table-scroll"><table id="tblModelos"><thead><tr id="thModelos"></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Avisos no Telegram</h2>
+          <p class="hint">Usa o mesmo robô e o mesmo bot do painel de produção. São duas mensagens:
+            o <b>resumo diário</b> dos lançamentos, para quem acompanha, e a <b>cobrança por pessoa</b>,
+            só com as tarefas dela.</p>
+        </div>
+        <button class="btn btn-primary" id="salvarCfgBtn" style="display:none;" onclick="salvarConfigAvisos()">Salvar configuração</button>
+      </div>
+      <div id="roboStatus"></div>
+      <div id="cfgAvisos"></div>
+      <p class="hint" id="cfgResumo" style="margin-top:14px"></p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ MODAIS ============ -->
+<div class="overlay" id="lancOverlay">
+  <div class="modal">
+    <h3 id="lancTitle">Novo lançamento</h3>
+    <div class="field-grid" id="lancForm"></div>
+    <div class="modal-actions">
+      <button class="btn" id="lancDelBtn" style="display:none;" onclick="cancelarLancamento()">Cancelar lançamento</button>
+      <span style="flex:1"></span>
+      <button class="btn" onclick="closeModal('lancOverlay')">Fechar</button>
+      <button class="btn btn-primary" id="lancSaveBtn" onclick="submitLanc()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="briefOverlay">
+  <div class="modal">
+    <h3 id="briefTitle">Briefing</h3>
+    <div class="field-grid" id="briefForm"></div>
+    <div class="modal-actions">
+      <span style="flex:1"></span>
+      <button class="btn" onclick="closeModal('briefOverlay')">Fechar</button>
+      <button class="btn btn-primary" id="briefSaveBtn" onclick="submitBrief()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="tarefaOverlay">
+  <div class="modal">
+    <h3 id="tarefaTitle">Tarefa</h3>
+    <div class="field-grid" id="tarefaForm"></div>
+    <div class="modal-actions">
+      <span style="flex:1"></span>
+      <button class="btn" onclick="closeModal('tarefaOverlay')">Fechar</button>
+      <button class="btn btn-primary" id="tarefaSaveBtn" onclick="submitTarefa()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="cadOverlay">
+  <div class="modal">
+    <h3 id="cadTitle">Cadastro</h3>
+    <div class="field-grid" id="cadForm"></div>
+    <div class="modal-actions">
+      <span style="flex:1"></span>
+      <button class="btn" onclick="closeModal('cadOverlay')">Fechar</button>
+      <button class="btn btn-primary" id="cadSaveBtn" onclick="submitCad()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PORTA DE ENTRADA ============ -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <div class="brand-mark">🚀</div>
+    <h1>Geezer · Lançamentos</h1>
+    <p>Este painel é privado. Entre com a conta Google autorizada para ver os lançamentos,
+       o briefing e as tarefas das equipes.</p>
+    <button class="btn btn-primary" onclick="handleAuthClick()">Entrar com Google</button>
+    <div class="gate-msg" id="gateMsg"></div>
+    <p class="gate-nota">
+      No primeiro acesso o Google avisa que não verificou este app — é esperado numa ferramenta
+      interna. Clique em <b>Avançado</b> e depois em <b>Acessar geezer-producao.pages.dev</b>.
+    </p>
+    <p class="gate-links">
+      <a href="/privacidade">Política de Privacidade</a> · <a href="/termos">Termos de Serviço</a>
+      · <a href="/">Painel de produção</a>
+    </p>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+<div class="tip" id="tip"></div>
+
+<script>
+/* =====================================================================
+   GEEZER — LANÇAMENTOS
+   Painel separado do de produção, com planilha própria. Um lançamento é
+   um projeto: briefing, data alvo e quatro frentes correndo em paralelo
+   (produção, marketing, conteúdo, design). A planilha é o banco.
+   ===================================================================== */
+
+/* ------------------------- CONFIG ------------------------- */
+/* Planilha dos lançamentos. Enquanto estiver vazio o painel abre em modo
+   "primeiro uso" e oferece criar/apontar a planilha.                    */
+const SHEET_ID  = 'SHEETLANC';
+
+/* Planilha de produção, só leitura: é dela que sai o prazo real de
+   fabricação do lote amarrado ao lançamento. */
+const SHEET_PROD = '1PysLxO4MFOk_k1R8neUzIwqNszxE3SxcGH-ofh7eXn4';
+
+/* Mesmo projeto do Google e mesma origem do painel de produção, então não
+   precisa de nova configuração de OAuth. */
+const CLIENT_ID = '446804769711-9d2f71d7mf1q464o0ffcu08prkldka32.apps.googleusercontent.com';
+const SCOPES    = 'https://www.googleapis.com/auth/spreadsheets '
+                + 'https://www.googleapis.com/auth/userinfo.email';
+
+const TABS = {
+  lancamentos: { name:'Lancamentos' },
+  briefing:    { name:'Briefing'    },
+  tarefas:     { name:'Tarefas'     },
+  equipes:     { name:'Equipes'     },
+  pessoas:     { name:'Pessoas'     },
+  modelos:     { name:'Modelos'     },
+  parametros:  { name:'Parametros'  },
+  usuarios:    { name:'Usuarios'    },
+};
+const TABS_PROD = { producao:{ name:'Producao' }, etapas:{ name:'Etapas' },
+                    receitas:{ name:'Receitas_Etapas' } };
+
+const COLS = {
+  Lancamentos: ['Codigo','Cerveja','Estilo','Lote','Data Alvo','Status','Responsavel',
+                'Volume (L)','Canal','Observacoes'],
+  Briefing:    ['Codigo','Conceito','Publico','Posicionamento','Diferenciais','Preco Alvo',
+                'Status','Aprovado Por','Data Aprovacao','Observacoes'],
+  Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Responsavel','Inicio','Prazo',
+                'Status','Observacoes'],
+  Equipes:     ['Equipe','Rotulo','Cor','Ordem'],
+  Pessoas:     ['Nome','Email','Equipe','Telegram Chat ID','Recebe Resumo','Ativo','Observacoes'],
+  Modelos:     ['Equipe','Tarefa','O Que Fazer','Dias Antes','Duracao Dias','Ordem'],
+  Parametros:  ['Parametro','Valor','Observacao'],
+  Usuarios:    ['Email','Nome','Perfil','Observacoes'],
+};
+
+const STATUS_LANC   = ['BRIEFING','EM ANDAMENTO','PRONTO','LANCADO','CANCELADO'];
+const STATUS_TAREFA = ['A FAZER','FAZENDO','BLOQUEADO','FEITO'];
+const STATUS_BRIEF  = ['RASCUNHO','EM APROVACAO','APROVADO'];
+const ADMIN = 'trombini.paulo@gmail.com';
+
+/* Semente usada só quando a planilha é preparada pela primeira vez. */
+const SEED_EQUIPES = [
+  ['PRODUCAO',  'Produção',       '#d9a12b', '1'],
+  ['MARKETING', 'Marketing',      '#3987e5', '2'],
+  ['CONTEUDO',  'Conteúdo',       '#d55181', '3'],
+  ['DESIGN',    'Design / Rótulo','#199e70', '4'],
+];
+const SEED_MODELOS = [
+  ['MARKETING','Fechar o briefing do lançamento','Escrever conceito, público, posicionamento e data alvo, e levar para aprovação na aba Briefing.','70','5','1'],
+  ['PRODUCAO','Definir receita e volume','Fechar a receita, o volume do lote e em qual tanque ele entra.','60','3','1'],
+  ['DESIGN','Conceito do rótulo','Propor dois ou três caminhos de rótulo a partir do briefing aprovado.','55','7','1'],
+  ['PRODUCAO','Comprar insumos','Cotar e comprar malte, lúpulo e fermento com prazo de entrega antes da brassagem.','50','5','2'],
+  ['MARKETING','Plano de campanha','Definir a ideia da campanha, os canais e o que cada um recebe.','45','5','2'],
+  ['DESIGN','Arte e aprovação do rótulo','Fechar a arte escolhida e aprovar com o responsável do lançamento.','45','10','2'],
+  ['PRODUCAO','Brassagem','Executar a brassagem do lote conforme a receita.','40','1','3'],
+  ['PRODUCAO','Acompanhar fermentação e maturação','Medir densidade e temperatura e registrar no painel de produção.','39','25','4'],
+  ['MARKETING','Definir verba e canais','Fechar quanto vai ser investido e onde.','38','2','3'],
+  ['CONTEUDO','Pauta da captação','Listar as fotos e os vídeos necessários e montar o roteiro.','35','3','1'],
+  ['DESIGN','Fechar arquivo para a gráfica','Enviar o arquivo final fechado e confirmar o prazo de impressão.','32','2','3'],
+  ['CONTEUDO','Agendar a captação','Marcar data, local e equipe da captação.','30','1','2'],
+  ['MARKETING','Produzir as peças','Criar os posts, e-mails e peças de mídia da campanha.','25','7','4'],
+  ['CONTEUDO','Captação de foto e vídeo','Executar a captação conforme a pauta.','20','2','3'],
+  ['DESIGN','Receber os rótulos impressos','Conferir a impressão e liberar para a produção.','15','1','4'],
+  ['CONTEUDO','Edição e entrega do material','Editar e entregar as fotos e os vídeos para o marketing.','14','5','4'],
+  ['MARKETING','Agendar as publicações','Programar os posts e os envios nas datas combinadas.','12','2','5'],
+  ['PRODUCAO','Envase e rotulagem','Envasar o lote e aplicar os rótulos.','10','2','5'],
+  ['MARKETING','Disparo da campanha','Publicar e acompanhar a campanha de lançamento.','3','3','6'],
+];
+
+/* ------------------------- ESTADO ------------------------- */
+let accessToken = null, tokenClient = null;
+let podeEditar = false;
+let usuarioEmail = '';
+let avisouLeitura = false;
+let planilhaPronta = false;       // as abas existem?
+const DB = {};
+const PROD = {};                  // leitura da planilha de produção
+let EQUIPE = {};                  // { EQUIPE: {rotulo, cor, ordem} }
+let PARAM = {};
+let lancSelecionado = null;
+
+/* ------------------------- UTILITÁRIOS ------------------------- */
+const DIA_MS = 86400000;
+const norm = s => String(s == null ? '' : s).trim();
+function key(s){
+  return norm(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .replace(/\s+/g,' ').trim();
+}
+function num(v){
+  if (typeof v === 'number') return v;
+  let s = norm(v); if (!s) return null;
+  s = s.replace(/[^\d,.\-]/g,'');
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g,'').replace(',','.');
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+const n0 = v => num(v) || 0;
+/** Grava número no padrão pt-BR, que é como a planilha está configurada. */
+const numOut = v => String(v == null ? '' : v).replace('.', ',');
+
+function parseDate(v){
+  const s = norm(v); if (!s) return null;
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  return null;
+}
+function fmtDate(d){
+  if (!d) return '—';
+  const p = n => String(n).padStart(2,'0');
+  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`;
+}
+function fmtDateShort(d){
+  if (!d) return '—';
+  const p = n => String(n).padStart(2,'0');
+  return `${p(d.getDate())}/${p(d.getMonth()+1)}`;
+}
+function toISO(d){
+  if (!d) return '';
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+const hoje = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const addDias = (d, n) => new Date(d.getTime() + n * DIA_MS);
+const diffDias = (a, b) => Math.round((b - a) / DIA_MS);
+const fmtNum = (n, d=0) => n == null ? '—'
+  : n.toLocaleString('pt-BR', { minimumFractionDigits:d, maximumFractionDigits:d });
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+/** Preto ou branco por cima de uma cor, pelo brilho dela. */
+function textOn(hex){
+  const h = String(hex||'').replace('#','');
+  if (h.length < 6) return '#fff';
+  const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+  return (0.299*r + 0.587*g + 0.114*b) > 150 ? '#13182a' : '#fff';
+}
+
+/* ------------------------- SHEETS API ------------------------- */
+async function mensagemErro(r){
+  try { const j = await r.json(); return (j.error && j.error.message) || `${r.status} ${r.statusText}`; }
+  catch(e){ return `${r.status} ${r.statusText}`; }
+}
+async function apiGet(url, token){
+  const r = await fetch(url, { headers:{ Authorization:`Bearer ${token || accessToken}` }, cache:'no-store' });
+  if (!r.ok){ const e = new Error(await mensagemErro(r)); e.status = r.status; throw e; }
+  return r.json();
+}
+async function apiFetch(url, opts){
+  const r = await fetch(url, opts);
+  if (!r.ok){
+    let msg = r.status + ' ' + r.statusText;
+    try { const j = await r.json(); if (j.error && j.error.message) msg = j.error.message; } catch(e){}
+    const e = new Error(msg); e.status = r.status; throw e;
+  }
+  return r.json();
+}
+function tabelaDeValores(values){
+  if (!values || !values.length) return [];
+  const headers = values[0].map(h => String(h == null ? '' : h).trim());
+  return values.slice(1).map((r, i) => {
+    const o = {};
+    headers.forEach((h, j) => { o[h] = (r[j] != null) ? String(r[j]).trim() : ''; });
+    o._row = i + 2;
+    return o;
+  }).filter(o => headers.some(h => o[h] !== ''));
+}
+/** Lê várias abas de uma planilha numa chamada só. Aba que não existe vem vazia. */
+async function lerPlanilha(id, mapa){
+  const chaves = Object.keys(mapa);
+  const q = chaves.map(k => `ranges=${encodeURIComponent(mapa[k].name)}`).join('&');
+  const out = {}, faltando = [];
+  try {
+    const j = await apiGet(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`
+                         + `&majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`);
+    (j.valueRanges || []).forEach((vr, i) => { out[chaves[i]] = tabelaDeValores(vr.values); });
+  } catch(e){
+    /* Uma aba inexistente derruba o batchGet inteiro. Nesse caso lê uma a uma
+       para descobrir quais faltam — é o que alimenta "Preparar planilha". */
+    if (e.status !== 400) throw e;
+    for (const k of chaves){
+      try {
+        const j = await apiGet(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/`
+                             + `${encodeURIComponent(mapa[k].name)}?valueRenderOption=FORMATTED_VALUE`);
+        out[k] = tabelaDeValores(j.values);
+      } catch(e2){ out[k] = []; faltando.push(mapa[k].name); }
+    }
+  }
+  out._faltando = faltando;
+  return out;
+}
+function appendRow(tabName, values, planilha){
+  return apiFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${planilha || SHEET_ID}/values/`
+      + `${encodeURIComponent(tabName)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    { method:'POST', headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({ values:[values] }) });
+}
+function appendRows(tabName, linhas, planilha){
+  return apiFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${planilha || SHEET_ID}/values/`
+      + `${encodeURIComponent(tabName)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    { method:'POST', headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({ values: linhas }) });
+}
+function updateRow(tabName, rowNum, values, planilha){
+  const lastCol = colLetter(values.length);
+  return apiFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${planilha || SHEET_ID}/values/`
+      + `${encodeURIComponent(tabName)}!A${rowNum}:${lastCol}${rowNum}?valueInputOption=USER_ENTERED`,
+    { method:'PUT', headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({ values:[values] }) });
+}
+function colLetter(n){
+  let s = '';
+  while (n > 0){ const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = (n - 1 - r) / 26; }
+  return s;
+}
+async function verificarPermissaoEdicao(){
+  try {
+    const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`, {
+      method:'POST',
+      headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({ requests: [] }),
+    });
+    podeEditar = (r.status !== 401 && r.status !== 403);
+  } catch(e){ podeEditar = true; }
+}
+
+/* ------------------------- UI utilitária ------------------------- */
+function kpi(label, value, cls, foot){
+  return `<div class="kpi"><div class="label">${esc(label)}</div>`
+       + `<div class="value ${cls||''}">${value}</div>`
+       + (foot ? `<div class="foot">${foot}</div>` : '') + `</div>`;
+}
+function toast(msg, ok){
+  const el = document.createElement('div');
+  el.className = 'toast ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+  document.getElementById('toastBox').appendChild(el);
+  setTimeout(() => el.remove(), 6500);
+}
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+const tipEl = document.getElementById('tip');
+function showTip(ev, html){
+  tipEl.innerHTML = html;
+  tipEl.classList.add('show');
+  const r = tipEl.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width  > window.innerWidth  - 8) x = ev.clientX - r.width  - 14;
+  if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - 14;
+  tipEl.style.left = Math.max(8, x) + 'px';
+  tipEl.style.top  = Math.max(8, y) + 'px';
+}
+function hideTip(){ tipEl.classList.remove('show'); }
+
+function campo(nome, tipo, valor, opcoes, wide, pref){
+  const id = (pref || 'f_') + nome.replace(/[^A-Za-z0-9]/g,'_');
+  let ctrl;
+  if (tipo === 'select'){
+    const has = (opcoes||[]).some(o => key(o) === key(valor));
+    ctrl = `<select id="${id}" name="${esc(nome)}"><option value=""></option>`
+      + (opcoes||[]).map(o => `<option value="${esc(o)}"${key(o)===key(valor)?' selected':''}>${esc(o)}</option>`).join('')
+      + (valor && !has ? `<option value="${esc(valor)}" selected>${esc(valor)}</option>` : '')
+      + `</select>`;
+  } else if (tipo === 'textarea'){
+    ctrl = `<textarea id="${id}" name="${esc(nome)}" rows="3">${esc(valor)}</textarea>`;
+  } else {
+    ctrl = `<input id="${id}" name="${esc(nome)}" type="${tipo}" value="${esc(valor)}"`
+      + (tipo === 'number' ? ' step="any"' : '') + '>';
+  }
+  return `<div class="field-row${wide ? ' wide' : ''}"><label for="${id}">${esc(nome)}</label>${ctrl}</div>`;
+}
+
+function opcoes(el, itens, rotuloTodos){
+  const antes = el.value;
+  el.innerHTML = `<option value="">${rotuloTodos}</option>`
+    + itens.map(i => `<option value="${esc(i)}">${esc(i)}</option>`).join('');
+  el.value = antes;
+}
+
+/* ------------------------- NAVEGAÇÃO ------------------------- */
+document.querySelectorAll('#nav button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#nav button').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById(b.dataset.view).classList.add('active');
+  });
+});
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', ev => { if (ev.target === o) o.classList.remove('open'); });
+});
+</script>
+
+<script>
+/* =====================================================================
+   DOMÍNIO
+   ===================================================================== */
+
+function buildIndices(){
+  EQUIPE = {};
+  (DB.equipes || []).forEach(r => {
+    const e = key(r['Equipe']); if (!e) return;
+    EQUIPE[e] = { equipe:e, rotulo: norm(r['Rotulo']) || e,
+                  cor: norm(r['Cor']) || '#8f9ac0', ordem: n0(r['Ordem']) || 99, _row:r._row };
+  });
+  PARAM = {};
+  (DB.parametros || []).forEach(r => { const p = key(r['Parametro']); if (p) PARAM[p] = norm(r['Valor']); });
+}
+const equipesOrdenadas = () => Object.values(EQUIPE).sort((a,b) => a.ordem - b.ordem);
+const rotuloEquipe = e => (EQUIPE[key(e)] || {}).rotulo || norm(e);
+const corEquipe    = e => (EQUIPE[key(e)] || {}).cor    || '#8f9ac0';
+
+function pillEquipe(e){
+  const c = corEquipe(e);
+  return `<span class="eq-pill" style="background:${c};color:${textOn(c)}">${esc(rotuloEquipe(e))}</span>`;
+}
+
+/** Tarefas de um lançamento, já com prazo em Date e situação calculada. */
+function tarefasDe(codigo){
+  const h = hoje();
+  return (DB.tarefas || [])
+    .filter(t => key(t['Codigo']) === key(codigo) && norm(t['Tarefa']))
+    .map(t => {
+      const prazo = parseDate(t['Prazo']);
+      const feita = key(t['Status']) === 'FEITO';
+      return { ...t,
+        equipe: key(t['Equipe']),
+        prazoD: prazo,
+        inicioD: parseDate(t['Inicio']),
+        feita,
+        dias: prazo ? diffDias(h, prazo) : null,
+        atrasada: !feita && prazo && prazo < h,
+      };
+    })
+    .sort((a,b) => (a.prazoD || 0) - (b.prazoD || 0));
+}
+
+/** O lançamento como projeto: data alvo, tarefas e progresso por equipe. */
+function lancamentos(){
+  return (DB.lancamentos || [])
+    .filter(r => norm(r['Codigo']))
+    .map(r => {
+      const cod = norm(r['Codigo']);
+      const ts  = tarefasDe(cod);
+      const status = key(r['Status']) || 'BRIEFING';
+      const alvo = parseDate(r['Data Alvo']);
+      const porEquipe = equipesOrdenadas().map(eq => {
+        const minhas = ts.filter(t => t.equipe === eq.equipe);
+        return { ...eq, total: minhas.length,
+                 feitas: minhas.filter(t => t.feita).length,
+                 atrasadas: minhas.filter(t => t.atrasada).length };
+      });
+      const brief = (DB.briefing || []).find(b => key(b['Codigo']) === key(cod)) || null;
+      return { ...r, codigo:cod, cerveja: norm(r['Cerveja']) || cod, status, alvo,
+        tarefas: ts, porEquipe, brief,
+        cancelado: status === 'CANCELADO',
+        lancado: status === 'LANCADO',
+        total: ts.length,
+        feitas: ts.filter(t => t.feita).length,
+        atrasadas: ts.filter(t => t.atrasada).length,
+        dias: alvo ? diffDias(hoje(), alvo) : null,
+      };
+    })
+    .sort((a,b) => (a.alvo || new Date(2100,0,1)) - (b.alvo || new Date(2100,0,1)));
+}
+const acharLanc = cod => lancamentos().find(l => key(l.codigo) === key(cod));
+
+/** Janela real de fabricação do lote, lida da planilha de produção. */
+function fabricacao(lote){
+  if (!norm(lote) || !(PROD.producao || []).length) return null;
+  const r = (PROD.producao || []).find(x => key(x['Lote']) === key(lote));
+  if (!r) return null;
+  const ini = parseDate(r['Data Inicial']);
+  if (!ini) return null;
+  const etapas = (PROD.etapas || [])
+    .filter(e => norm(e['Etapa']))
+    .map(e => ({ etapa:key(e['Etapa']), rotulo:norm(e['Etapa']), ordem:n0(e['Ordem'])||99,
+                 dias: paraDias(e['Duracao Padrao'], e['Unidade']) }))
+    .sort((a,b) => a.ordem - b.ordem);
+  const rec = {};
+  (PROD.receitas || []).forEach(x => {
+    const c = key(x['Codigo']), e = key(x['Etapa']);
+    if (!c || !e) return;
+    (rec[c] = rec[c] || {})[e] = paraDias(x['Lead Time'], x['Unidade']);
+  });
+  const meu = rec[key(r['Codigo'])];
+  const lista = etapas
+    .filter(e => meu ? meu[e.etapa] !== undefined : true)
+    .map(e => ({ ...e, dias: meu ? meu[e.etapa] : e.dias }))
+    .filter(e => e.dias > 0);
+  if (!lista.length) return null;
+  const total = lista.reduce((s,e) => s + e.dias, 0);
+  return { ini, fim: addDias(ini, total), etapas: lista, status: norm(r['Status']),
+           tanque: norm(r['Tanque']) };
+}
+function paraDias(valor, unidade){
+  const v = num(valor); if (v == null) return 0;
+  return key(unidade).indexOf('HORA') === 0 ? v / 24 : v;
+}
+
+function ehAdmin(){ return key(usuarioEmail) === key(ADMIN); }
+const pessoasAtivas = () => (DB.pessoas || [])
+  .filter(p => norm(p['Nome']) && key(p['Ativo']) !== 'NAO');
+const nomesPessoas = () => pessoasAtivas().map(p => norm(p['Nome']));
+
+function proximoCodigo(){
+  const nums = (DB.lancamentos || []).map(r => {
+    const m = norm(r['Codigo']).match(/(\d+)\s*$/); return m ? +m[1] : 0;
+  });
+  return 'LAN' + String(Math.max(0, ...nums) + 1).padStart(3,'0');
+}
+function proximoIdTarefa(){
+  const nums = (DB.tarefas || []).map(r => {
+    const m = norm(r['ID']).match(/(\d+)\s*$/); return m ? +m[1] : 0;
+  });
+  return 'T' + String(Math.max(0, ...nums) + 1).padStart(4,'0');
+}
+
+function badgeStatusLanc(s){
+  const m = { 'BRIEFING':'info', 'EM ANDAMENTO':'warn', 'PRONTO':'ok',
+              'LANCADO':'ok', 'CANCELADO':'mute' };
+  return `<span class="badge ${m[key(s)] || 'mute'}">${esc(s || '—')}</span>`;
+}
+function badgeStatusTarefa(t){
+  if (t.feita)    return '<span class="badge ok">FEITO</span>';
+  if (t.atrasada) return `<span class="badge err">${Math.abs(t.dias)}d em atraso</span>`;
+  if (key(t['Status']) === 'BLOQUEADO') return '<span class="badge err">BLOQUEADO</span>';
+  if (t.dias === 0) return '<span class="badge warn">para hoje</span>';
+  if (t.dias == null) return '<span class="badge mute">sem prazo</span>';
+  return `<span class="badge ${t.dias <= 3 ? 'warn' : 'info'}">em ${t.dias}d</span>`;
+}
+
+/* =====================================================================
+   PAINEL
+   ===================================================================== */
+
+function renderPainel(){
+  const todos = lancamentos();
+  const filtro = document.getElementById('pfStatus').value;
+  const ativos = todos.filter(l => !l.cancelado && !l.lancado);
+  const visiveis = todos.filter(l => !filtro ? (!l.cancelado && !l.lancado) : key(l.status) === key(filtro));
+
+  const tarefas = todos.filter(l => !l.cancelado).flatMap(l => l.tarefas);
+  const atrasadas = tarefas.filter(t => t.atrasada);
+  const semana = tarefas.filter(t => !t.feita && t.dias != null && t.dias >= 0 && t.dias <= 7);
+  const proximos = ativos.filter(l => l.dias != null && l.dias >= 0 && l.dias <= 60);
+
+  document.getElementById('kpiPainel').innerHTML = [
+    kpi('Lançamentos ativos', String(ativos.length), '', 'briefing, em andamento ou prontos'),
+    kpi('Nos próximos 60 dias', String(proximos.length), proximos.length ? 'warn' : '',
+        proximos.length ? proximos.map(l => l.cerveja).slice(0,3).join(', ') : 'agenda livre'),
+    kpi('Tarefas atrasadas', String(atrasadas.length), atrasadas.length ? 'neg' : 'pos',
+        atrasadas.length ? 'já passaram do prazo' : 'nada vencido'),
+    kpi('Vencem em 7 dias', String(semana.length), semana.length ? 'warn' : '', 'de todas as equipes'),
+  ].join('');
+
+  document.getElementById('cardsLanc').innerHTML = visiveis.map(l => {
+    const barras = l.porEquipe.map(eq => {
+      const pct = eq.total ? Math.round(100 * eq.feitas / eq.total) : 0;
+      return `<div class="cl-eq">
+        <span class="nome">${esc(eq.rotulo)}</span>
+        <span class="trilho"><span class="cheio" style="width:${pct}%;background:${eq.cor}"></span></span>
+        <span class="cnt"${eq.atrasadas ? ' style="color:var(--red)"' : ''}>${eq.feitas}/${eq.total}</span>
+      </div>`;
+    }).join('');
+    const quando = l.alvo
+      ? (l.dias < 0 ? `<b style="color:var(--red)">${Math.abs(l.dias)}d atrás</b>`
+                    : `<b>${l.dias}d</b>`)
+      : '<b>—</b>';
+    return `<div class="card-lanc${key(l.codigo) === key(lancSelecionado) ? ' sel' : ''}"
+                 onclick="abrirLancamento('${esc(l.codigo)}')">
+      <div class="cl-top">
+        <div>
+          <div class="cl-nome">${esc(l.cerveja)}</div>
+          <div class="cl-sub">${esc(l.codigo)}${l['Estilo'] ? ' · ' + esc(l['Estilo']) : ''}${l['Lote'] ? ' · lote ' + esc(l['Lote']) : ''}</div>
+        </div>
+        <div class="cl-data">${quando}${l.alvo ? fmtDate(l.alvo) : 'sem data'}</div>
+      </div>
+      <div class="cl-equipes">${barras}</div>
+      <div class="cl-rodape">
+        <span>${badgeStatusLanc(l.status)}</span>
+        <span>${l.feitas}/${l.total} tarefas${l.atrasadas ? ` · <span style="color:var(--red)">${l.atrasadas} em atraso</span>` : ''}</span>
+      </div>
+    </div>`;
+  }).join('') || '<p class="hint">Nenhum lançamento nesta situação.</p>';
+
+  /* Precisa de atenção */
+  document.getElementById('thAtencao').innerHTML =
+    ['Prazo','Situação','Tarefa','Lançamento','Equipe','Responsável']
+    .map(c => `<th>${c}</th>`).join('');
+  const atencao = todos.filter(l => !l.cancelado).flatMap(l =>
+      l.tarefas.filter(t => !t.feita && t.dias != null && t.dias <= 7).map(t => ({ t, l })))
+    .sort((a,b) => (a.t.prazoD||0) - (b.t.prazoD||0));
+  document.querySelector('#tblAtencao tbody').innerHTML = atencao.map(({t,l}) => `
+    <tr class="row-click" onclick="abrirLancamento('${esc(l.codigo)}')">
+      <td>${fmtDate(t.prazoD)}</td>
+      <td>${badgeStatusTarefa(t)}</td>
+      <td><b>${esc(t['Tarefa'])}</b>${t['O Que Fazer'] ? `<div class="acao">➜ ${esc(t['O Que Fazer'])}</div>` : ''}</td>
+      <td>${esc(l.cerveja)}</td>
+      <td>${pillEquipe(t.equipe)}</td>
+      <td>${esc(t['Responsavel']) || '<span style="color:var(--red)">sem dono</span>'}</td>
+    </tr>`).join('') || '<tr><td class="empty" colspan="6">Nada vencendo nos próximos 7 dias.</td></tr>';
+}
+
+/* =====================================================================
+   LISTA E DETALHE
+   ===================================================================== */
+
+const COLS_TBL_LANC = ['Código','Cerveja','Estilo','Lote','Data alvo','Faltam','Status','Progresso','Responsável'];
+
+function renderLista(){
+  const busca = key(document.getElementById('lfBusca').value);
+  const fSt   = document.getElementById('lfStatus').value;
+  const linhas = lancamentos().filter(l =>
+    (!fSt || key(l.status) === key(fSt)) &&
+    (!busca || key(l.codigo).includes(busca) || key(l.cerveja).includes(busca) || key(l['Lote']).includes(busca)));
+
+  document.getElementById('thLanc').innerHTML =
+    COLS_TBL_LANC.map((c,i) => `<th${i===5?' class="num"':''}>${c}</th>`).join('')
+    + (podeEditar ? '<th></th>' : '');
+
+  document.querySelector('#tblLanc tbody').innerHTML = linhas.map(l => {
+    const pct = l.total ? Math.round(100 * l.feitas / l.total) : 0;
+    const barra = l.porEquipe.map(eq => eq.total
+      ? `<div style="width:${100*eq.total/l.total}%;background:${eq.cor};opacity:${eq.total && eq.feitas===eq.total ? 1 : .35}"></div>`
+      : '').join('');
+    return `<tr class="row-click" onclick="abrirLancamento('${esc(l.codigo)}')">
+      <td><b>${esc(l.codigo)}</b></td>
+      <td>${esc(l.cerveja)}</td>
+      <td>${esc(l['Estilo'])}</td>
+      <td>${esc(l['Lote']) || '—'}</td>
+      <td>${fmtDate(l.alvo)}</td>
+      <td class="num">${l.dias == null ? '—'
+        : l.dias < 0 ? `<span style="color:var(--red)">${Math.abs(l.dias)}d atrás</span>` : l.dias + 'd'}</td>
+      <td>${badgeStatusLanc(l.status)}</td>
+      <td><div class="barra-eq" title="${pct}%">${barra}</div>
+          <div style="font-size:11px;color:var(--txt3);margin-top:3px">${l.feitas}/${l.total} · ${pct}%</div></td>
+      <td>${esc(l['Responsavel']) || '—'}</td>
+      ${podeEditar ? `<td><button class="btn icon-btn" title="Editar"
+          onclick="event.stopPropagation();openLancModal(${l._row})">✏️</button></td>` : ''}
+    </tr>`;
+  }).join('') || `<tr><td class="empty" colspan="${COLS_TBL_LANC.length + (podeEditar?1:0)}">Nenhum lançamento.</td></tr>`;
+}
+
+function limparFiltrosLanc(){
+  document.getElementById('lfBusca').value = '';
+  document.getElementById('lfStatus').value = '';
+  renderLista();
+}
+
+function abrirLancamento(cod){
+  lancSelecionado = cod;
+  document.querySelectorAll('#nav button').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelector('#nav button[data-view="v-lanc"]').classList.add('active');
+  document.getElementById('v-lanc').classList.add('active');
+  renderLista();
+  renderDetalhe();
+  document.getElementById('painelDetalhe').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function renderDetalhe(){
+  const l = lancSelecionado ? acharLanc(lancSelecionado) : null;
+  const mostra = !!l && podeEditar;
+  ['btnBriefing','btnGerar','btnNovaTarefa'].forEach(id =>
+    document.getElementById(id).style.display = mostra ? '' : 'none');
+
+  if (!l){
+    document.getElementById('detTitulo').textContent = 'Detalhe do lançamento';
+    document.getElementById('detSub').textContent =
+      'Clique em um lançamento acima para abrir o briefing e as tarefas das equipes.';
+    document.getElementById('detCorpo').innerHTML = '<p class="hint">Nenhum lançamento selecionado.</p>';
+    return;
+  }
+
+  document.getElementById('detTitulo').textContent = `${l.cerveja} · ${l.codigo}`;
+  document.getElementById('detSub').innerHTML =
+    `${badgeStatusLanc(l.status)} · lançamento em <b>${fmtDate(l.alvo)}</b>`
+    + (l.dias != null ? (l.dias < 0 ? ` · <span style="color:var(--red)">${Math.abs(l.dias)} dias atrás</span>`
+                                    : ` · faltam ${l.dias} dias`) : '')
+    + (l['Responsavel'] ? ` · responsável ${esc(l['Responsavel'])}` : '');
+
+  /* ---- briefing ---- */
+  const b = l.brief;
+  const campoBrief = (rot, val) => `<div class="brief-campo"><div class="rot">${esc(rot)}</div>`
+    + `<div class="val${norm(val) ? '' : ' vazio'}">${norm(val) ? esc(val) : 'não preenchido'}</div></div>`;
+  const briefHtml = `
+    <div class="det-sec">
+      <h4>Briefing ${b ? badgeStatusLanc(norm(b['Status']) || 'RASCUNHO') : '<span class="badge mute">NÃO CRIADO</span>'}</h4>
+      ${campoBrief('Conceito', b && b['Conceito'])}
+      ${campoBrief('Público', b && b['Publico'])}
+      ${campoBrief('Posicionamento', b && b['Posicionamento'])}
+      ${campoBrief('Diferenciais', b && b['Diferenciais'])}
+      ${campoBrief('Preço alvo', b && b['Preco Alvo'])}
+      ${b && norm(b['Aprovado Por']) ? `<p class="hint">Aprovado por ${esc(b['Aprovado Por'])} em ${esc(b['Data Aprovacao'])}.</p>` : ''}
+    </div>`;
+
+  /* ---- fabricação, lida do painel de produção ---- */
+  const fab = fabricacao(l['Lote']);
+  const fabHtml = `
+    <div class="det-sec">
+      <h4>Prazo de fabricação</h4>
+      ${!norm(l['Lote'])
+        ? '<p class="hint">Nenhum lote amarrado a este lançamento. Preencha o campo <b>Lote</b> para o painel puxar o cronograma real da produção.</p>'
+        : !fab
+          ? `<p class="hint">O lote <b>${esc(l['Lote'])}</b> não foi encontrado no painel de produção, ou está sem data inicial.</p>`
+          : `<div class="brief-campo"><div class="rot">Janela do lote ${esc(l['Lote'])}</div>
+               <div class="val">${fmtDate(fab.ini)} → ${fmtDate(fab.fim)}${fab.tanque ? ' · tanque ' + esc(fab.tanque) : ''}</div></div>
+             <div class="brief-campo"><div class="rot">Folga até o lançamento</div>
+               <div class="val">${l.alvo
+                 ? (diffDias(fab.fim, l.alvo) >= 0
+                     ? `${diffDias(fab.fim, l.alvo)} dias entre o envase e o lançamento`
+                     : `<span style="color:var(--red)">o envase cai ${Math.abs(diffDias(fab.fim, l.alvo))} dias DEPOIS do lançamento</span>`)
+                 : 'defina a data alvo do lançamento'}</div></div>
+             <p class="hint">Vem direto da planilha de produção — mudou lá, muda aqui.</p>`}
+    </div>`;
+
+  /* ---- tarefas por equipe ---- */
+  const blocos = equipesOrdenadas().map(eq => {
+    const ts = l.tarefas.filter(t => t.equipe === eq.equipe);
+    if (!ts.length) return '';
+    const linhas = ts.map(t => `
+      <tr>
+        <td style="width:30px">${podeEditar
+          ? `<input type="checkbox" ${t.feita ? 'checked' : ''} onchange="alternarFeito('${esc(t['ID'])}', this.checked)">`
+          : (t.feita ? '✓' : '')}</td>
+        <td><b style="${t.feita ? 'text-decoration:line-through;color:var(--txt3)' : ''}">${esc(t['Tarefa'])}</b>
+            ${t['O Que Fazer'] ? `<div class="acao">➜ ${esc(t['O Que Fazer'])}</div>` : ''}</td>
+        <td style="white-space:nowrap">${fmtDateShort(t.inicioD)} → ${fmtDateShort(t.prazoD)}</td>
+        <td>${badgeStatusTarefa(t)}</td>
+        <td>${esc(t['Responsavel']) || '<span style="color:var(--red)">sem dono</span>'}</td>
+        ${podeEditar ? `<td><button class="btn icon-btn" onclick="openTarefaModal(${t._row})">✏️</button></td>` : ''}
+      </tr>`).join('');
+    const feitas = ts.filter(t => t.feita).length;
+    return `<div class="det-sec">
+      <h4>${pillEquipe(eq.equipe)} <span style="color:var(--txt3);font-weight:400">${feitas}/${ts.length} feitas</span></h4>
+      <div class="table-scroll"><table><tbody>${linhas}</tbody></table></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('detCorpo').innerHTML =
+    `<div class="det-grid">${briefHtml}${fabHtml}</div>`
+    + (blocos || '<p class="hint">Este lançamento ainda não tem tarefas. Use <b>Gerar tarefas do modelo</b> '
+               + 'para criar o roteiro das quatro equipes a partir da data alvo.</p>');
+}
+
+async function alternarFeito(id, feito){
+  const t = (DB.tarefas || []).find(x => norm(x['ID']) === norm(id));
+  if (!t) return;
+  const valores = COLS.Tarefas.map(c => c === 'Status' ? (feito ? 'FEITO' : 'A FAZER') : norm(t[c]));
+  try {
+    await updateRow(TABS.tarefas.name, t._row, valores);
+    t['Status'] = feito ? 'FEITO' : 'A FAZER';
+    renderTudo();
+  } catch(e){ toast('Erro ao salvar: ' + e.message, false); }
+}
+
+/* =====================================================================
+   TAREFAS (quadro geral)
+   ===================================================================== */
+
+function renderTarefas(){
+  const todos = lancamentos().filter(l => !l.cancelado);
+  const mapa = {}; todos.forEach(l => mapa[key(l.codigo)] = l);
+  let linhas = todos.flatMap(l => l.tarefas.map(t => ({ t, l })));
+
+  const fL = document.getElementById('tfLanc').value;
+  const fE = document.getElementById('tfEquipe').value;
+  const fR = document.getElementById('tfResp').value;
+  const fS = document.getElementById('tfStatus').value;
+  const soAtraso = document.getElementById('tfAtraso').checked;
+
+  const abertas = linhas.filter(x => !x.t.feita);
+  document.getElementById('kpiTarefas').innerHTML = [
+    kpi('Tarefas em aberto', String(abertas.length), '', 'de todos os lançamentos ativos'),
+    kpi('Atrasadas', String(abertas.filter(x => x.t.atrasada).length),
+        abertas.some(x => x.t.atrasada) ? 'neg' : 'pos', 'passaram do prazo'),
+    kpi('Sem responsável', String(abertas.filter(x => !norm(x.t['Responsavel'])).length),
+        abertas.some(x => !norm(x.t['Responsavel'])) ? 'warn' : 'pos', 'ninguém vai ser cobrado'),
+    kpi('Feitas', String(linhas.length - abertas.length), 'pos', `de ${linhas.length} no total`),
+  ].join('');
+
+  opcoes(document.getElementById('tfLanc'), todos.map(l => l.codigo), 'Todos');
+  opcoes(document.getElementById('tfEquipe'), equipesOrdenadas().map(e => e.rotulo), 'Todas');
+  opcoes(document.getElementById('tfResp'),
+         [...new Set(linhas.map(x => norm(x.t['Responsavel'])).filter(Boolean))].sort(), 'Todos');
+  opcoes(document.getElementById('tfStatus'), STATUS_TAREFA, 'Todos');
+
+  linhas = linhas.filter(({t,l}) =>
+    (!fL || key(l.codigo) === key(fL)) &&
+    (!fE || key(rotuloEquipe(t.equipe)) === key(fE)) &&
+    (!fR || key(t['Responsavel']) === key(fR)) &&
+    (!fS || key(t['Status']) === key(fS)) &&
+    (!soAtraso || t.atrasada))
+    .sort((a,b) => (a.t.prazoD||0) - (b.t.prazoD||0));
+
+  document.getElementById('thTarefas').innerHTML =
+    ['Prazo','Situação','Tarefa','Lançamento','Equipe','Responsável']
+    .map(c => `<th>${c}</th>`).join('') + (podeEditar ? '<th></th>' : '');
+
+  document.querySelector('#tblTarefas tbody').innerHTML = linhas.map(({t,l}) => `
+    <tr>
+      <td style="white-space:nowrap">${fmtDate(t.prazoD)}</td>
+      <td>${badgeStatusTarefa(t)}</td>
+      <td><b style="${t.feita ? 'text-decoration:line-through;color:var(--txt3)' : ''}">${esc(t['Tarefa'])}</b>
+          ${t['O Que Fazer'] ? `<div class="acao">➜ ${esc(t['O Que Fazer'])}</div>` : ''}</td>
+      <td class="row-click" onclick="abrirLancamento('${esc(l.codigo)}')">${esc(l.cerveja)}</td>
+      <td>${pillEquipe(t.equipe)}</td>
+      <td>${esc(t['Responsavel']) || '<span style="color:var(--red)">sem dono</span>'}</td>
+      ${podeEditar ? `<td><button class="btn icon-btn" onclick="openTarefaModal(${t._row})">✏️</button></td>` : ''}
+    </tr>`).join('') || `<tr><td class="empty" colspan="${podeEditar?7:6}">Nenhuma tarefa com esses filtros.</td></tr>`;
+}
+
+function limparFiltrosTarefas(){
+  ['tfLanc','tfEquipe','tfResp','tfStatus'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('tfAtraso').checked = false;
+  renderTarefas();
+}
+
+/* =====================================================================
+   AGENDA
+   ===================================================================== */
+
+const MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+function renderAgenda(){
+  const dias = Number(document.getElementById('agRange').value) || 120;
+  const ppd  = Number(document.getElementById('agZoom').value) || 10;
+  const ini  = addDias(hoje(), -14);
+  const fim  = addDias(ini, dias);
+  const W    = dias * ppd;
+  const x    = d => ((d - ini) / DIA_MS) * ppd;
+
+  let grade = '';
+  for (let i = 0; i <= dias; i++){
+    const d = addDias(ini, i);
+    const semana = d.getDay() === 1;
+    if (ppd >= 16 || semana) grade += `<div class="tl-grid${semana ? ' week' : ''}" style="left:${i*ppd}px"></div>`;
+  }
+  let meses = '';
+  let cur = new Date(ini.getFullYear(), ini.getMonth(), 1);
+  while (cur < fim){
+    const prox = new Date(cur.getFullYear(), cur.getMonth()+1, 1);
+    const x0 = Math.max(0, x(cur)), x1 = Math.min(W, x(prox));
+    if (x1 - x0 > 26)
+      meses += `<div class="tl-month" style="left:${x0}px;width:${x1-x0}px">${MES[cur.getMonth()]} ${String(cur.getFullYear()).slice(2)}</div>`;
+    cur = prox;
+  }
+  const xh = x(hoje());
+  const hojeLinha = `<div class="tl-today" style="left:${xh}px"></div>`;
+
+  let html = `<div class="tl-row tl-head"><div class="tl-label">Lançamento</div>`
+           + `<div class="tl-track" style="width:${W}px">${grade}${meses}`
+           + `<div class="tl-today-lbl" style="left:${xh}px">HOJE</div>${hojeLinha}</div></div>`;
+
+  lancamentos().filter(l => !l.cancelado).forEach(l => {
+    let barras = '';
+    equipesOrdenadas().forEach((eq, i) => {
+      const ts = l.tarefas.filter(t => t.equipe === eq.equipe && (t.inicioD || t.prazoD));
+      if (!ts.length) return;
+      const bIni = ts.reduce((m,t) => { const d = t.inicioD || t.prazoD; return !m || d < m ? d : m; }, null);
+      const bFim = ts.reduce((m,t) => { const d = t.prazoD || t.inicioD; return !m || d > m ? d : m; }, null);
+      if (!bIni || !bFim || bFim < ini || bIni > fim) return;
+      const x0 = x(bIni), w = Math.max(6, x(bFim) - x0);
+      const feitas = ts.filter(t => t.feita).length;
+      const atrasadas = ts.filter(t => t.atrasada).length;
+      /* Cada equipe tem a sua faixa: empilhadas, dá para ler o paralelismo. */
+      barras += `<div class="ag-bar" style="left:${x0}px;width:${w}px;top:${9 + i*14}px;
+          background:${eq.cor};opacity:${feitas === ts.length ? .45 : 1}"
+          data-tip="${esc(l.cerveja)}|${esc(eq.rotulo)}|${fmtDate(bIni)}|${fmtDate(bFim)}|${feitas}/${ts.length}|${atrasadas}">
+          ${w >= 70 ? `<span style="color:${textOn(eq.cor)}">${esc(eq.rotulo)}</span>` : ''}
+        </div>`;
+    });
+    if (l.alvo && l.alvo >= ini && l.alvo <= fim){
+      barras += `<div class="ag-marco" style="left:${x(l.alvo)-6}px"`
+             + ` title="Lançamento em ${fmtDate(l.alvo)}"></div>`;
+    }
+    html += `<div class="tl-row"><div class="tl-label">${esc(l.cerveja)}`
+          + `<small>${esc(l.codigo)} · ${l.alvo ? fmtDate(l.alvo) : 'sem data'}</small></div>`
+          + `<div class="tl-track" style="width:${W}px">${grade}${barras}${hojeLinha}</div></div>`;
+  });
+
+  const el = document.getElementById('agenda');
+  el.innerHTML = html;
+  el.querySelectorAll('[data-tip]').forEach(seg => {
+    seg.addEventListener('mousemove', ev => {
+      const [nome, eq, di, df, prog, atr] = seg.dataset.tip.split('|');
+      showTip(ev, `<b>${nome}</b><div>${eq}</div><div class="r">${di} → ${df}</div>`
+        + `<div class="r">${prog} feitas${Number(atr) ? ` · ${atr} em atraso` : ''}</div>`);
+    });
+    seg.addEventListener('mouseleave', hideTip);
+  });
+
+  document.getElementById('legendaEquipes').innerHTML = equipesOrdenadas().map(e =>
+    `<div class="legend-item"><span class="legend-sw" style="background:${e.cor}"></span>${esc(e.rotulo)}</div>`).join('');
+}
+</script>
+
+<script>
+/* =====================================================================
+   CADASTROS
+   ===================================================================== */
+
+function renderCadastros(){
+  const ed = podeEditar;
+
+  document.getElementById('thEquipes').innerHTML =
+    ['Equipe','Nome na tela','Cor','Ordem','Tarefas no modelo'].map(c => `<th>${c}</th>`).join('')
+    + (ed ? '<th></th>' : '');
+  document.querySelector('#tblEquipes tbody').innerHTML = equipesOrdenadas().map(e => {
+    const qtd = (DB.modelos || []).filter(m => key(m['Equipe']) === e.equipe).length;
+    return `<tr>
+      <td><b>${esc(e.equipe)}</b></td>
+      <td>${pillEquipe(e.equipe)}</td>
+      <td><span class="legend-sw" style="background:${e.cor};display:inline-block"></span> ${esc(e.cor)}</td>
+      <td>${e.ordem}</td>
+      <td>${qtd}</td>
+      ${ed ? `<td><button class="btn icon-btn" onclick="openEquipeModal(${e._row})">✏️</button></td>` : ''}
+    </tr>`;
+  }).join('') || `<tr><td class="empty" colspan="${ed?6:5}">Nenhuma equipe cadastrada.</td></tr>`;
+
+  document.getElementById('thPessoas').innerHTML =
+    ['Nome','Equipe','E-mail','Telegram Chat ID','Recebe resumo','Ativo'].map(c => `<th>${c}</th>`).join('')
+    + (ed ? '<th></th>' : '');
+  document.querySelector('#tblPessoas tbody').innerHTML = (DB.pessoas || [])
+    .filter(p => norm(p['Nome'])).map(p => {
+      const ativo = key(p['Ativo']) !== 'NAO';
+      const chat = norm(p['Telegram Chat ID']);
+      return `<tr>
+        <td><b>${esc(p['Nome'])}</b></td>
+        <td>${norm(p['Equipe']) ? pillEquipe(p['Equipe']) : '—'}</td>
+        <td style="color:var(--txt2)">${esc(p['Email'])}</td>
+        <td>${chat ? esc(chat) : '<span class="badge warn">falta</span>'}</td>
+        <td>${key(p['Recebe Resumo']) === 'SIM' ? '<span class="badge ok">SIM</span>' : '—'}</td>
+        <td><span class="badge ${ativo ? 'ok' : 'mute'}">${ativo ? 'SIM' : 'NAO'}</span></td>
+        ${ed ? `<td><button class="btn icon-btn" onclick="openPessoaModal(${p._row})">✏️</button></td>` : ''}
+      </tr>`;
+    }).join('') || `<tr><td class="empty" colspan="${ed?7:6}">Ninguém cadastrado ainda.</td></tr>`;
+
+  document.getElementById('thModelos').innerHTML =
+    ['Equipe','Tarefa','Começa','Prazo','Duração'].map(c => `<th>${c}</th>`).join('')
+    + (ed ? '<th></th>' : '');
+  const mods = (DB.modelos || []).filter(m => norm(m['Tarefa']))
+    .sort((a,b) => n0(b['Dias Antes']) - n0(a['Dias Antes']));
+  document.querySelector('#tblModelos tbody').innerHTML = mods.map(m => {
+    const antes = n0(m['Dias Antes']), dur = n0(m['Duracao Dias']) || 1;
+    return `<tr>
+      <td>${pillEquipe(m['Equipe'])}</td>
+      <td><b>${esc(m['Tarefa'])}</b>${m['O Que Fazer'] ? `<div class="acao">➜ ${esc(m['O Que Fazer'])}</div>` : ''}</td>
+      <td style="white-space:nowrap">D−${antes + dur}</td>
+      <td style="white-space:nowrap">D−${antes}</td>
+      <td>${dur} dia(s)</td>
+      ${ed ? `<td><button class="btn icon-btn" onclick="openModeloModal(${m._row})">✏️</button></td>` : ''}
+    </tr>`;
+  }).join('') || `<tr><td class="empty" colspan="${ed?6:5}">Modelo vazio. Use "Preparar planilha" para carregar o roteiro padrão.</td></tr>`;
+
+  renderConfigAvisos();
+}
+
+/* =====================================================================
+   MODAIS
+   ===================================================================== */
+
+let cadAtual = null;   // {tab, row, cols}
+
+function abrirModal(id){ document.getElementById(id).classList.add('open'); }
+function valoresDoForm(formId, cols){
+  const form = document.getElementById(formId);
+  return cols.map(c => {
+    const el = form.querySelector(`[name="${CSS.escape(c)}"]`);
+    return el ? el.value.trim() : '';
+  });
+}
+
+/* ---------- Lançamento ---------- */
+function openLancModal(row){
+  if (!podeEditar) return toast('Sua conta não tem permissão para editar.', false);
+  const r = row ? (DB.lancamentos || []).find(x => x._row === row) : null;
+  const g = c => r ? norm(r[c]) : '';
+  const lotes = (PROD.producao || []).map(p => norm(p['Lote'])).filter(Boolean);
+
+  document.getElementById('lancTitle').textContent = r ? `Lançamento ${g('Codigo')}` : 'Novo lançamento';
+  document.getElementById('lancForm').dataset.row = row || '';
+  document.getElementById('lancForm').innerHTML = [
+    campo('Codigo','text', r ? g('Codigo') : proximoCodigo()),
+    campo('Cerveja','text', g('Cerveja')),
+    campo('Estilo','text', g('Estilo')),
+    campo('Lote','select', g('Lote'), lotes),
+    campo('Data Alvo','date', g('Data Alvo') ? toISO(parseDate(g('Data Alvo'))) : ''),
+    campo('Status','select', r ? g('Status') : 'BRIEFING', STATUS_LANC),
+    campo('Responsavel','select', g('Responsavel'), nomesPessoas()),
+    campo('Volume (L)','number', g('Volume (L)')),
+    campo('Canal','text', g('Canal')),
+    campo('Observacoes','text', g('Observacoes'), null, true),
+  ].join('');
+  document.getElementById('lancDelBtn').style.display = r ? '' : 'none';
+  abrirModal('lancOverlay');
+}
+
+async function submitLanc(){
+  const form = document.getElementById('lancForm');
+  const row = Number(form.dataset.row || 0);
+  const get = c => { const el = form.querySelector(`[name="${CSS.escape(c)}"]`); return el ? el.value.trim() : ''; };
+  if (!get('Codigo'))  return toast('Informe o código do lançamento.', false);
+  if (!get('Cerveja')) return toast('Informe a cerveja.', false);
+  const dup = (DB.lancamentos || []).some(x => x._row !== row && key(x['Codigo']) === key(get('Codigo')));
+  if (dup) return toast('Já existe um lançamento com esse código.', false);
+
+  const valores = COLS.Lancamentos.map(c => {
+    if (c === 'Data Alvo')  return get(c) ? fmtDate(parseDate(get(c))) : '';
+    if (c === 'Volume (L)') return numOut(get(c));
+    return get(c);
+  });
+  const btn = document.getElementById('lancSaveBtn');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    if (row) await updateRow(TABS.lancamentos.name, row, valores);
+    else     await appendRow(TABS.lancamentos.name, valores);
+    const cod = get('Codigo');
+    closeModal('lancOverlay');
+    await refresh();
+    lancSelecionado = cod;
+    const l = acharLanc(cod);
+    if (l && !l.total && l.alvo){
+      toast('Lançamento salvo. Gere as tarefas do modelo para abrir as quatro frentes.', true);
+    } else toast('Lançamento salvo.', true);
+    renderDetalhe(); renderLista();
+  } catch(e){ toast('Erro ao salvar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Salvar'; }
+}
+
+async function cancelarLancamento(){
+  const form = document.getElementById('lancForm');
+  const row = Number(form.dataset.row || 0);
+  const r = (DB.lancamentos || []).find(x => x._row === row);
+  if (!r) return;
+  if (!confirm(`Marcar o lançamento ${norm(r['Codigo'])} como CANCELADO? As tarefas continuam na planilha.`)) return;
+  const valores = COLS.Lancamentos.map(c => c === 'Status' ? 'CANCELADO' : norm(r[c]));
+  try {
+    await updateRow(TABS.lancamentos.name, row, valores);
+    closeModal('lancOverlay');
+    toast('Lançamento cancelado.', true);
+    await refresh();
+  } catch(e){ toast('Erro: ' + e.message, false); }
+}
+
+/* ---------- Briefing ---------- */
+function openBriefModal(){
+  if (!podeEditar || !lancSelecionado) return;
+  const l = acharLanc(lancSelecionado);
+  const b = l.brief;
+  const g = c => b ? norm(b[c]) : '';
+  document.getElementById('briefTitle').textContent = `Briefing · ${l.cerveja}`;
+  document.getElementById('briefForm').dataset.row = b ? b._row : '';
+  document.getElementById('briefForm').innerHTML = [
+    campo('Conceito','textarea', g('Conceito'), null, true),
+    campo('Publico','textarea', g('Publico'), null, true),
+    campo('Posicionamento','textarea', g('Posicionamento'), null, true),
+    campo('Diferenciais','textarea', g('Diferenciais'), null, true),
+    campo('Preco Alvo','text', g('Preco Alvo')),
+    campo('Status','select', g('Status') || 'RASCUNHO', STATUS_BRIEF),
+    campo('Aprovado Por','select', g('Aprovado Por'), nomesPessoas()),
+    campo('Observacoes','text', g('Observacoes'), null, true),
+  ].join('');
+  abrirModal('briefOverlay');
+}
+
+async function submitBrief(){
+  const form = document.getElementById('briefForm');
+  const row = Number(form.dataset.row || 0);
+  const get = c => { const el = form.querySelector(`[name="${CSS.escape(c)}"]`); return el ? el.value.trim() : ''; };
+  const aprovado = key(get('Status')) === 'APROVADO';
+  const valores = COLS.Briefing.map(c => {
+    if (c === 'Codigo') return lancSelecionado;
+    if (c === 'Data Aprovacao') return aprovado ? fmtDate(hoje()) : '';
+    return get(c);
+  });
+  const btn = document.getElementById('briefSaveBtn');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    if (row) await updateRow(TABS.briefing.name, row, valores);
+    else     await appendRow(TABS.briefing.name, valores);
+    closeModal('briefOverlay');
+    toast('Briefing salvo.', true);
+    await refresh();
+    renderDetalhe();
+  } catch(e){ toast('Erro ao salvar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Salvar'; }
+}
+
+/* ---------- Tarefa ---------- */
+function openTarefaModal(row){
+  if (!podeEditar) return toast('Sua conta não tem permissão para editar.', false);
+  const t = row ? (DB.tarefas || []).find(x => x._row === row) : null;
+  const g = c => t ? norm(t[c]) : '';
+  const cod = t ? norm(t['Codigo']) : lancSelecionado;
+  if (!cod) return toast('Abra um lançamento antes de criar a tarefa.', false);
+
+  document.getElementById('tarefaTitle').textContent = t ? 'Editar tarefa' : 'Nova tarefa';
+  document.getElementById('tarefaForm').dataset.row = row || '';
+  document.getElementById('tarefaForm').dataset.cod = cod;
+  document.getElementById('tarefaForm').innerHTML = [
+    campo('Equipe','select', g('Equipe'), equipesOrdenadas().map(e => e.equipe)),
+    campo('Tarefa','text', g('Tarefa')),
+    campo('O Que Fazer','textarea', g('O Que Fazer'), null, true),
+    campo('Responsavel','select', g('Responsavel'), nomesPessoas()),
+    campo('Inicio','date', g('Inicio') ? toISO(parseDate(g('Inicio'))) : ''),
+    campo('Prazo','date', g('Prazo') ? toISO(parseDate(g('Prazo'))) : ''),
+    campo('Status','select', g('Status') || 'A FAZER', STATUS_TAREFA),
+    campo('Observacoes','text', g('Observacoes'), null, true),
+  ].join('');
+  abrirModal('tarefaOverlay');
+}
+
+async function submitTarefa(){
+  const form = document.getElementById('tarefaForm');
+  const row = Number(form.dataset.row || 0);
+  const cod = form.dataset.cod;
+  const get = c => { const el = form.querySelector(`[name="${CSS.escape(c)}"]`); return el ? el.value.trim() : ''; };
+  if (!get('Tarefa')) return toast('Informe o nome da tarefa.', false);
+  if (!get('Equipe')) return toast('Escolha a equipe.', false);
+
+  const antiga = row ? (DB.tarefas || []).find(x => x._row === row) : null;
+  const valores = COLS.Tarefas.map(c => {
+    if (c === 'ID')     return antiga ? norm(antiga['ID']) : proximoIdTarefa();
+    if (c === 'Codigo') return cod;
+    if (c === 'Inicio' || c === 'Prazo') return get(c) ? fmtDate(parseDate(get(c))) : '';
+    return get(c);
+  });
+  const btn = document.getElementById('tarefaSaveBtn');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    if (row) await updateRow(TABS.tarefas.name, row, valores);
+    else     await appendRow(TABS.tarefas.name, valores);
+    closeModal('tarefaOverlay');
+    toast('Tarefa salva.', true);
+    await refresh();
+    renderDetalhe();
+  } catch(e){ toast('Erro ao salvar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Salvar'; }
+}
+
+/* ---------- Equipe, pessoa e modelo usam o mesmo modal ---------- */
+function openEquipeModal(row){
+  if (!podeEditar) return toast('Sua conta não tem permissão para editar.', false);
+  const r = row ? (DB.equipes || []).find(x => x._row === row) : null;
+  const g = c => r ? norm(r[c]) : '';
+  cadAtual = { tab: TABS.equipes.name, row: row || 0, cols: COLS.Equipes };
+  document.getElementById('cadTitle').textContent = r ? `Equipe ${g('Equipe')}` : 'Nova equipe';
+  document.getElementById('cadForm').innerHTML = [
+    campo('Equipe','text', g('Equipe')),
+    campo('Rotulo','text', g('Rotulo')),
+    campo('Cor','color', g('Cor') || '#8f9ac0'),
+    campo('Ordem','number', g('Ordem') || String(Object.keys(EQUIPE).length + 1)),
+  ].join('');
+  abrirModal('cadOverlay');
+}
+
+function openPessoaModal(row){
+  if (!podeEditar) return toast('Sua conta não tem permissão para editar.', false);
+  const r = row ? (DB.pessoas || []).find(x => x._row === row) : null;
+  const g = c => r ? norm(r[c]) : '';
+  cadAtual = { tab: TABS.pessoas.name, row: row || 0, cols: COLS.Pessoas };
+  document.getElementById('cadTitle').textContent = r ? `Pessoa ${g('Nome')}` : 'Nova pessoa';
+  document.getElementById('cadForm').innerHTML = [
+    campo('Nome','text', g('Nome')),
+    campo('Email','email', g('Email')),
+    campo('Equipe','select', g('Equipe'), equipesOrdenadas().map(e => e.equipe)),
+    campo('Telegram Chat ID','text', g('Telegram Chat ID')),
+    campo('Recebe Resumo','select', r ? g('Recebe Resumo') : 'NAO', ['SIM','NAO']),
+    campo('Ativo','select', r ? g('Ativo') : 'SIM', ['SIM','NAO']),
+    campo('Observacoes','text', g('Observacoes'), null, true),
+  ].join('');
+  document.getElementById('f_Telegram_Chat_ID').insertAdjacentHTML('afterend',
+    '<p class="hint" style="margin:6px 0 0">É o número da conversa da pessoa com o bot. '
+    + 'Ela precisa mandar uma mensagem para o bot uma vez antes de conseguir receber.</p>');
+  abrirModal('cadOverlay');
+}
+
+function openModeloModal(row){
+  if (!podeEditar) return toast('Sua conta não tem permissão para editar.', false);
+  const r = row ? (DB.modelos || []).find(x => x._row === row) : null;
+  const g = c => r ? norm(r[c]) : '';
+  cadAtual = { tab: TABS.modelos.name, row: row || 0, cols: COLS.Modelos };
+  document.getElementById('cadTitle').textContent = r ? 'Tarefa do modelo' : 'Nova tarefa no modelo';
+  document.getElementById('cadForm').innerHTML = [
+    campo('Equipe','select', g('Equipe'), equipesOrdenadas().map(e => e.equipe)),
+    campo('Tarefa','text', g('Tarefa')),
+    campo('O Que Fazer','textarea', g('O Que Fazer'), null, true),
+    campo('Dias Antes','number', g('Dias Antes')),
+    campo('Duracao Dias','number', g('Duracao Dias') || '1'),
+    campo('Ordem','number', g('Ordem') || '1'),
+  ].join('');
+  document.getElementById('f_Dias_Antes').insertAdjacentHTML('afterend',
+    '<p class="hint" style="margin:6px 0 0">Quantos dias antes do lançamento esta tarefa precisa estar pronta.</p>');
+  abrirModal('cadOverlay');
+}
+
+async function submitCad(){
+  if (!cadAtual) return;
+  const valores = valoresDoForm('cadForm', cadAtual.cols);
+  if (!valores[0]) return toast('Preencha o primeiro campo.', false);
+  const btn = document.getElementById('cadSaveBtn');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    if (cadAtual.row) await updateRow(cadAtual.tab, cadAtual.row, valores);
+    else              await appendRow(cadAtual.tab, valores);
+    closeModal('cadOverlay');
+    toast('Salvo.', true);
+    await refresh();
+  } catch(e){ toast('Erro ao salvar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Salvar'; }
+}
+
+/* =====================================================================
+   GERAR TAREFAS A PARTIR DO MODELO
+   O modelo guarda "dias antes do lançamento". Com a data alvo na mão, o
+   prazo de cada tarefa é a data menos esses dias, e o início é o prazo
+   menos a duração. Tarefa que já existe não é recriada.
+   ===================================================================== */
+
+async function gerarTarefas(){
+  if (!podeEditar || !lancSelecionado) return;
+  const l = acharLanc(lancSelecionado);
+  if (!l) return;
+  if (!l.alvo) return toast('Defina a Data Alvo do lançamento antes de gerar as tarefas.', false);
+
+  const modelos = (DB.modelos || []).filter(m => norm(m['Tarefa']));
+  if (!modelos.length) return toast('O modelo de tarefas está vazio. Cadastre em Cadastros → Modelo de tarefas.', false);
+
+  const jaTem = new Set(l.tarefas.map(t => key(t['Equipe']) + '|' + key(t['Tarefa'])));
+  const novos = [];
+  let proximo = (DB.tarefas || []).map(r => {
+    const m = norm(r['ID']).match(/(\d+)\s*$/); return m ? +m[1] : 0;
+  }).reduce((a,b) => Math.max(a,b), 0);
+
+  modelos
+    .sort((a,b) => n0(b['Dias Antes']) - n0(a['Dias Antes']))
+    .forEach(m => {
+      const chave = key(m['Equipe']) + '|' + key(m['Tarefa']);
+      if (jaTem.has(chave)) return;
+      const antes = n0(m['Dias Antes']);
+      const dur   = n0(m['Duracao Dias']) || 1;
+      const prazo = addDias(l.alvo, -antes);
+      const inicio = addDias(prazo, -dur);
+      proximo += 1;
+      /* Responsável sugerido: quem estiver na equipe, se houver uma pessoa só. */
+      const daEquipe = pessoasAtivas().filter(p => key(p['Equipe']) === key(m['Equipe']));
+      const resp = daEquipe.length === 1 ? norm(daEquipe[0]['Nome']) : '';
+      novos.push(COLS.Tarefas.map(c => ({
+        'ID': 'T' + String(proximo).padStart(4,'0'),
+        'Codigo': l.codigo,
+        'Equipe': key(m['Equipe']),
+        'Tarefa': norm(m['Tarefa']),
+        'O Que Fazer': norm(m['O Que Fazer']),
+        'Responsavel': resp,
+        'Inicio': fmtDate(inicio),
+        'Prazo': fmtDate(prazo),
+        'Status': 'A FAZER',
+        'Observacoes': '',
+      })[c] || ''));
+    });
+
+  if (!novos.length) return toast('Todas as tarefas do modelo já existem neste lançamento.', true);
+  const btn = document.getElementById('btnGerar');
+  btn.disabled = true; btn.textContent = 'Gerando…';
+  try {
+    await appendRows(TABS.tarefas.name, novos);
+    toast(`${novos.length} tarefas criadas a partir do modelo.`, true);
+    await refresh();
+    renderDetalhe();
+  } catch(e){ toast('Erro ao gerar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Gerar tarefas do modelo'; }
+}
+
+/* =====================================================================
+   PREPARAR A PLANILHA
+   Cria as abas que faltam, escreve os cabeçalhos e carrega o roteiro
+   padrão. É o que permite começar de uma planilha em branco.
+   ===================================================================== */
+
+async function prepararPlanilha(){
+  if (!podeEditar) return toast('Sua conta não tem permissão para editar esta planilha.', false);
+  const faltando = DB._faltando || [];
+  if (!faltando.length) return toast('A planilha já está com todas as abas.', true);
+  if (!confirm(`Criar na planilha as abas que faltam?\n\n${faltando.join('\n')}`)) return;
+
+  const btn = document.getElementById('prepararBtn');
+  btn.disabled = true; btn.textContent = 'Preparando…';
+  try {
+    await apiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`, {
+      method:'POST',
+      headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({ requests: faltando.map(t => ({ addSheet:{ properties:{ title:t } } })) }),
+    });
+    for (const t of faltando){
+      const cols = COLS[t];
+      if (!cols) continue;
+      const linhas = [cols];
+      if (t === 'Equipes')   linhas.push(...SEED_EQUIPES);
+      if (t === 'Modelos')   linhas.push(...SEED_MODELOS);
+      if (t === 'Usuarios')  linhas.push([ADMIN, 'Paulo Trombini', 'ADMIN', 'administrador do painel']);
+      if (t === 'Parametros') linhas.push(
+        ['TELEGRAM ATIVO','1','Chave geral dos avisos deste painel'],
+        ['RESUMO ATIVO','1','Liga o resumo diário dos lançamentos'],
+        ['RESUMO HORA','8','Hora do resumo diário'],
+        ['COBRANCA ATIVA','1','Liga a cobrança individual por tarefa'],
+        ['COBRANCA HORA','8','Hora da cobrança individual'],
+        ['AVISO TAREFA DIAS','5','Dias de antecedência para cobrar uma tarefa'],
+        ['AVISO SO DIAS UTEIS','0','1 = não manda sábado e domingo'],
+      );
+      await appendRows(t, linhas);
+    }
+    toast('Planilha preparada.', true);
+    await refresh();
+  } catch(e){ toast('Erro ao preparar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Preparar planilha'; }
+}
+</script>
+
+<script>
+/* =====================================================================
+   AVISOS NO TELEGRAM
+   Tudo mora na aba Parametros desta planilha. O robô é o MESMO projeto
+   Apps Script do painel de produção, com o mesmo bot e o mesmo token —
+   ele só passou a ler esta planilha também.
+   ===================================================================== */
+const HORAS_DIA = Array.from({length:24}, (_,h) => String(h).padStart(2,'0') + ':00');
+
+const GRUPOS_AVISOS = [
+  { id:'geral',    tit:'Geral', sub:'Vale para as duas mensagens deste painel.' },
+  { id:'resumo',   tit:'1 · Resumo diário dos lançamentos',
+    sub:'Uma mensagem por dia com a situação de cada lançamento: quanto falta para a data, o que cada '
+      + 'equipe já fechou e o que está atrasado. Vai para as pessoas marcadas como RESUMO na aba Pessoas.' },
+  { id:'cobranca', tit:'2 · Cobrança por pessoa',
+    sub:'Uma mensagem por pessoa, só com as tarefas dela que entram na janela abaixo, cada uma com a '
+      + 'frase do que precisa ser feito.' },
+];
+
+const CFG_AVISOS = [
+  { g:'geral',    p:'TELEGRAM ATIVO',     rot:'Robô ligado',          tipo:'simnao', pad:1,
+    dica:'Chave geral deste painel. Desligado, não sai nada daqui.' },
+  { g:'geral',    p:'AVISO SO DIAS UTEIS',rot:'Só em dias úteis',     tipo:'simnao', pad:0,
+    dica:'Ligado, não manda sábado e domingo.' },
+  { g:'resumo',   p:'RESUMO ATIVO',       rot:'Resumo diário ligado', tipo:'simnao', pad:1,
+    dica:'Desligado, ninguém recebe o retrato dos lançamentos.' },
+  { g:'resumo',   p:'RESUMO HORA',        rot:'Hora do resumo',       tipo:'select', opc:HORAS_DIA, pad:8,
+    dica:'Costuma funcionar melhor de manhã.' },
+  { g:'cobranca', p:'COBRANCA ATIVA',     rot:'Cobrança ligada',      tipo:'simnao', pad:1,
+    dica:'Desligado, ninguém é cobrado individualmente.' },
+  { g:'cobranca', p:'COBRANCA HORA',      rot:'Hora da cobrança',     tipo:'select', opc:HORAS_DIA, pad:8,
+    dica:'Hora em que cada pessoa recebe as tarefas dela.' },
+  { g:'cobranca', p:'AVISO TAREFA DIAS',  rot:'Antecedência',         tipo:'num', pad:5,
+    dica:'Quantos dias antes do prazo a tarefa entra na cobrança. Atrasadas entram sempre.' },
+];
+const cfgDe = p => CFG_AVISOS.find(c => c.p === p);
+function valorCfg(c){
+  if (typeof c === 'string') c = cfgDe(c);
+  const v = num(PARAM[c.p]);
+  return v == null ? c.pad : v;
+}
+const paramTexto = n => norm(PARAM[key(n)]);
+
+function dataHoraParam(s){
+  const m = norm(s).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+  return m ? new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]) : null;
+}
+const fimDeSemana = d => d.getDay() === 0 || d.getDay() === 6;
+
+function proximoEnvio(hora, soUteis, jaSaiuHoje){
+  const agora = new Date();
+  if (!jaSaiuHoje && !(soUteis && fimDeSemana(agora))){
+    const alvo = new Date(); alvo.setHours(hora, 0, 0, 0);
+    return { data: alvo, jaPassou: agora >= alvo };
+  }
+  const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(hora, 0, 0, 0);
+  if (soUteis) while (fimDeSemana(d)) d.setDate(d.getDate() + 1);
+  return { data: d, jaPassou: false };
+}
+function humanoDesde(min){
+  if (min < 60) return min + ' min';
+  const h = Math.floor(min / 60);
+  return h < 48 ? h + 'h' : Math.floor(h / 24) + ' dias';
+}
+function fmtDataHora(d){
+  const p = n => String(n).padStart(2,'0');
+  const h = new Date(), a = new Date(); a.setDate(h.getDate() + 1);
+  const dia = d.toDateString() === h.toDateString() ? 'hoje'
+            : d.toDateString() === a.toDateString() ? 'amanhã'
+            : p(d.getDate()) + '/' + p(d.getMonth()+1);
+  return dia + ' às ' + p(d.getHours()) + ':00';
+}
+const brDataHora = s => norm(s).replace(/^(\d{4})-(\d{2})-(\d{2}) /, '$3/$2/$1 ');
+
+function linhaCanal(rot, ligado, hora, soUteis, ultimoTxt){
+  const ultimo = dataHoraParam(ultimoTxt);
+  const saiuHoje = ultimo ? ultimo.toDateString() === new Date().toDateString() : false;
+  const prox = proximoEnvio(hora, soUteis, saiuHoje);
+  const quando = !ligado ? '<span style="color:var(--amber)">desligado</span>'
+    : prox.jaPassou ? 'sai na <b>próxima checagem</b>'
+    : 'próximo <b>' + fmtDataHora(prox.data) + '</b>';
+  return `<div style="margin-top:5px">${esc(rot)}: ${quando}`
+    + (ultimoTxt ? ` <span style="color:var(--txt3)">· último ${esc(brDataHora(ultimoTxt))}</span>` : '') + '</div>';
+}
+
+function renderRoboStatus(){
+  const box = document.getElementById('roboStatus');
+  const geral   = !!valorCfg('TELEGRAM ATIVO');
+  const soUteis = !!valorCfg('AVISO SO DIAS UTEIS');
+  const check = dataHoraParam(paramTexto('ROBO ULTIMA CHECAGEM'));
+  const min = check ? Math.floor((Date.now() - check.getTime()) / 60000) : null;
+
+  let cor, titulo, detalhe;
+  if (!check){
+    cor = 'var(--amber)'; titulo = 'Robô ainda não deu sinal neste painel';
+    detalhe = 'Assim que o robô rodar lendo esta planilha pela primeira vez, esta linha se preenche sozinha.';
+  } else if (min > 95){
+    cor = 'var(--red)'; titulo = 'Robô parado há ' + humanoDesde(min);
+    detalhe = 'Ele deveria dar sinal de hora em hora. Enquanto estiver assim, nada sai no Telegram.';
+  } else {
+    cor = geral ? 'var(--green)' : 'var(--amber)';
+    titulo = geral ? 'Robô de pé' : 'Robô de pé, mas desligado neste painel';
+    detalhe = 'Última checagem ' + (min <= 1 ? 'agora há pouco' : 'há ' + humanoDesde(min)) + '.';
+    if (geral){
+      detalhe += linhaCanal('Resumo dos lançamentos', !!valorCfg('RESUMO ATIVO'),
+        Math.round(valorCfg('RESUMO HORA')), soUteis, paramTexto('ROBO ULTIMO RESUMO'));
+      detalhe += linhaCanal('Cobrança por pessoa', !!valorCfg('COBRANCA ATIVA'),
+        Math.round(valorCfg('COBRANCA HORA')), soUteis, paramTexto('ROBO ULTIMA COBRANCA'));
+    } else detalhe += ' Ligue o robô abaixo para voltar a enviar.';
+  }
+
+  box.innerHTML = `<div style="display:flex;gap:11px;align-items:flex-start;
+      background:var(--panel2);border:1px solid var(--border);border-left:3px solid ${cor};
+      border-radius:9px;padding:12px 14px;margin-bottom:18px">
+    <span style="color:${cor};font-size:17px;line-height:1.2">●</span>
+    <div style="flex:1">
+      <div style="font-weight:600;margin-bottom:3px">${esc(titulo)}</div>
+      <div class="hint" style="margin:0">${detalhe}</div>
+    </div>
+  </div>`;
+}
+
+function renderConfigAvisos(){
+  const editando = podeEditar;
+  const controle = c => {
+    const v = valorCfg(c);
+    const id = 'cfg_' + c.p.replace(/[^A-Za-z0-9]/g,'_');
+    let ctrl;
+    if (c.tipo === 'select'){
+      ctrl = `<select id="${id}"${editando ? '' : ' disabled'}>` + c.opc.map((o,i) =>
+        `<option value="${i}"${i === Math.round(v) ? ' selected' : ''}>${o}</option>`).join('') + '</select>';
+    } else if (c.tipo === 'simnao'){
+      ctrl = `<select id="${id}"${editando ? '' : ' disabled'}>`
+        + `<option value="1"${v ? ' selected' : ''}>SIM</option>`
+        + `<option value="0"${v ? '' : ' selected'}>NAO</option></select>`;
+    } else {
+      ctrl = `<input id="${id}" type="number" min="0" step="1" value="${esc(String(v))}"${editando ? '' : ' disabled'}>`;
+    }
+    return `<div class="field-row"><label for="${id}">${esc(c.rot)}</label>${ctrl}
+      <span class="hint" style="margin:4px 0 0">${esc(c.dica)}</span></div>`;
+  };
+
+  document.getElementById('cfgAvisos').innerHTML = GRUPOS_AVISOS.map(g => `
+    <div style="margin-bottom:20px">
+      <h3 style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;
+                 color:var(--txt2);margin:0 0 2px">${esc(g.tit)}</h3>
+      <p class="hint" style="margin:0 0 12px;max-width:70ch">${esc(g.sub)}</p>
+      <div class="field-grid">${CFG_AVISOS.filter(c => c.g === g.id).map(controle).join('')}</div>
+    </div>`).join('');
+
+  renderRoboStatus();
+
+  const geral = !!valorCfg('TELEGRAM ATIVO');
+  const hR = String(Math.round(valorCfg('RESUMO HORA'))).padStart(2,'0');
+  const hC = String(Math.round(valorCfg('COBRANCA HORA'))).padStart(2,'0');
+  const comChat = pessoasAtivas().filter(p => norm(p['Telegram Chat ID'])).length;
+  const comResumo = pessoasAtivas().filter(p => norm(p['Telegram Chat ID']) && key(p['Recebe Resumo']) === 'SIM').length;
+  document.getElementById('cfgResumo').innerHTML = !geral
+    ? '<span style="color:var(--amber)">Robô desligado neste painel.</span> As tarefas continuam aqui, '
+      + 'mas nenhuma mensagem de lançamento sai no Telegram.'
+    : `Hoje: ${valorCfg('RESUMO ATIVO') ? `resumo dos lançamentos às <b>${hR}:00</b>` : 'resumo desligado'}; `
+      + `${valorCfg('COBRANCA ATIVA') ? `cobrança individual às <b>${hC}:00</b>` : 'cobrança desligada'}. `
+      + `${comChat} pessoa(s) com Telegram cadastrado, ${comResumo} recebendo o resumo.`;
+}
+
+async function salvarConfigAvisos(){
+  if (!accessToken) return toast('Entre para editar antes de salvar.', false);
+  const btn = document.getElementById('salvarCfgBtn');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    for (const c of CFG_AVISOS){
+      const el = document.getElementById('cfg_' + c.p.replace(/[^A-Za-z0-9]/g,'_'));
+      if (!el) continue;
+      const linha = (DB.parametros || []).find(r => key(r['Parametro']) === key(c.p));
+      const dados = [c.p, numOut(el.value), c.dica];
+      if (linha) await updateRow(TABS.parametros.name, linha._row, dados);
+      else       await appendRow(TABS.parametros.name, dados);
+    }
+    toast('Configuração salva.', true);
+    await refresh();
+  } catch(e){ toast('Erro ao salvar: ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = 'Salvar configuração'; }
+}
+
+/* =====================================================================
+   AUTENTICAÇÃO E CARGA
+   ===================================================================== */
+const URL_PLANILHA = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
+
+function applyEditingUI(){
+  const logado = !!accessToken;
+  document.body.classList.toggle('locked', !logado);
+  const badge = document.getElementById('modeBadge');
+  badge.textContent = !logado ? 'SOMENTE LEITURA' : (podeEditar ? 'MODO EDIÇÃO' : 'SOMENTE LEITURA');
+  badge.className   = (logado && podeEditar) ? 'badge-edit' : 'badge-readonly';
+  document.getElementById('authBtn').textContent = logado ? 'Sair' : 'Entrar com Google';
+
+  ['novoLancBtn','sheetBtn','novaEquipeBtn','novaPessoaBtn','novoModeloBtn','salvarCfgBtn'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = (logado && podeEditar) ? '' : 'none';
+  });
+  /* "Preparar planilha" só aparece enquanto faltar alguma aba. */
+  document.getElementById('prepararBtn').style.display =
+    (logado && podeEditar && (DB._faltando || []).length) ? '' : 'none';
+  document.getElementById('sheetBtn').href = URL_PLANILHA;
+}
+
+async function identificarUsuario(){
+  usuarioEmail = '';
+  try {
+    const j = await apiGet('https://www.googleapis.com/oauth2/v3/userinfo');
+    usuarioEmail = norm(j.email);
+  } catch(e){ console.warn('Não foi possível identificar a conta:', e.message); }
+}
+
+function gateMsg(texto, erro){
+  const el = document.getElementById('gateMsg');
+  el.innerHTML = texto || '';
+  el.className = 'gate-msg' + (erro ? ' err' : '');
+}
+
+function initGis(){
+  if (typeof google === 'undefined' || !google.accounts){ setTimeout(initGis, 300); return; }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: async resp => {
+      if (resp.error){
+        gateMsg(resp.error === 'access_denied'
+          ? 'A permissão não foi concedida, então o painel não pode abrir.<br>'
+            + 'Se apareceu um aviso dizendo que <b>o Google não verificou este app</b>, clique em '
+            + '<b>Avançado</b> e depois em <b>Acessar geezer-producao.pages.dev</b>.'
+          : 'Não foi possível entrar: ' + esc(resp.error), true);
+        return;
+      }
+      accessToken = resp.access_token;
+      gateMsg('Carregando os dados…');
+      await identificarUsuario();
+      await verificarPermissaoEdicao();
+      applyEditingUI();
+      await refresh();
+    },
+  });
+}
+
+function handleAuthClick(){
+  if (accessToken){
+    google.accounts.oauth2.revoke(accessToken, () => {});
+    accessToken = null; podeEditar = false; usuarioEmail = '';
+    Object.keys(DB).forEach(k => delete DB[k]);
+    Object.keys(PROD).forEach(k => delete PROD[k]);
+    applyEditingUI();
+    gateMsg('Você saiu do painel.');
+    return;
+  }
+  if (!tokenClient){ gateMsg('Autenticação ainda carregando, tente de novo em 1 segundo.', true); return; }
+  gateMsg('Abrindo a janela do Google…');
+  tokenClient.requestAccessToken();
+}
+
+function renderTudo(){
+  buildIndices();
+  opcoes(document.getElementById('pfStatus'), STATUS_LANC, 'Ativos');
+  opcoes(document.getElementById('lfStatus'), STATUS_LANC, 'Todos');
+  renderPainel();
+  renderLista();
+  renderDetalhe();
+  renderTarefas();
+  renderAgenda();
+  renderCadastros();
+}
+
+async function refresh(){
+  if (!accessToken) return;
+  try {
+    Object.assign(DB, await lerPlanilha(SHEET_ID, TABS));
+
+    /* A planilha de produção é opcional: se esta conta não tiver acesso a ela,
+       o painel continua funcionando, só sem o prazo real de fabricação. */
+    try { Object.assign(PROD, await lerPlanilha(SHEET_PROD, TABS_PROD)); }
+    catch(e){ console.warn('Sem acesso à planilha de produção:', e.message); }
+
+    planilhaPronta = !(DB._faltando || []).length;
+    renderTudo();
+    applyEditingUI();
+    document.body.classList.remove('locked');
+    gateMsg('');
+
+    const ls = lancamentos();
+    document.getElementById('sourceLabel').textContent =
+      `${ls.length} lançamentos · ${(DB.tarefas||[]).length} tarefas · `
+      + `${podeEditar ? 'edição liberada' : 'somente leitura nesta conta'} · `
+      + `atualizado ${new Date().toLocaleTimeString('pt-BR')}`;
+    document.getElementById('statusDot').className = 'dot';
+    document.getElementById('statusText').textContent = 'conectado';
+
+    if (!planilhaPronta && podeEditar)
+      toast(`Faltam abas nesta planilha (${(DB._faltando||[]).join(', ')}). `
+          + 'Clique em "Preparar planilha" para criar.', false);
+    if (!podeEditar && !avisouLeitura){
+      avisouLeitura = true;
+      toast('Esta conta abre o painel, mas não tem permissão para editar a planilha. '
+          + 'Peça acesso de Editor a quem administra.', false);
+    }
+  } catch (e){
+    console.error(e);
+    document.getElementById('statusDot').className = 'dot err';
+    document.getElementById('statusText').textContent = 'erro ao conectar';
+    if (e.status === 401){
+      accessToken = null; podeEditar = false; applyEditingUI();
+      gateMsg('Sua sessão expirou. Entre novamente para continuar.');
+    } else if (e.status === 403 || e.status === 404){
+      accessToken = null; podeEditar = false; applyEditingUI();
+      gateMsg('Esta conta Google não tem acesso à planilha de lançamentos.<br>'
+            + 'Peça a liberação a quem administra e tente de novo.', true);
+    } else {
+      gateMsg('Não foi possível carregar os dados: ' + esc(e.message), true);
+    }
+  }
+}
+
+applyEditingUI();
+initGis();
+setInterval(refresh, 120000);
+</script>
+</body>
+</html>

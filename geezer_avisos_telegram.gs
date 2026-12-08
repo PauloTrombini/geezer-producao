@@ -5,6 +5,11 @@
  *
  * São DUAS mensagens diferentes, com donos e horários diferentes:
  *
+ * E, desde a criação do painel de Lançamentos, MAIS DUAS mensagens vindas
+ * daquela planilha (ver o bloco LANÇAMENTOS no fim do arquivo). Os dois
+ * painéis são independentes: cada um com a sua planilha, os seus horários e
+ * a sua chave de liga/desliga, dividindo este mesmo bot e este mesmo token.
+ *
  *   1. RESUMO DIÁRIO  — uma mensagem só, com o retrato geral da cervejaria
  *      (o que está fermentando, o que começa, o que envasa, tanques livres,
  *      tarefas em aberto e atrasos). Vai para quem estiver cadastrado na
@@ -60,22 +65,34 @@ var PAINEL = 'https://geezer-producao.pages.dev/';
 function enviarAvisosDiarios() {
   garantirGatilho_();
 
-  var param = lerParametros_();
   var agora = new Date();
   var tz = Session.getScriptTimeZone();
   var hoje = Utilities.formatDate(agora, tz, 'yyyy-MM-dd');
   var carimbo = Utilities.formatDate(agora, tz, 'yyyy-MM-dd HH:mm');
 
+  /* Os dois painéis são independentes: cada um tem a sua planilha, os seus
+     horários e a sua chave de liga/desliga. Desligar a produção não pode
+     calar os lançamentos, e um erro de um lado não derruba o outro. */
+  try { rodadaProducao_(agora, hoje, carimbo); }
+  catch (e) { Logger.log('Falha na rodada de produção: ' + e); }
+
+  try { rodadaLancamentos_(agora, hoje, carimbo); }
+  catch (e) { Logger.log('Falha na rodada de lançamentos: ' + e); }
+}
+
+/** O painel de produção: resumo da cervejaria e cobrança das etapas. */
+function rodadaProducao_(agora, hoje, carimbo) {
+  var param = lerParametros_();
   gravarParametro_('ROBO ULTIMA CHECAGEM', carimbo);
 
   if (numero_(param['TELEGRAM ATIVO']) === 0) {
-    Logger.log('TELEGRAM ATIVO = 0. Robô de pé, mas sem enviar nada.');
+    Logger.log('Produção: TELEGRAM ATIVO = 0. Nada enviado.');
     return;
   }
 
   var dia = agora.getDay();                                     // 0=domingo, 6=sábado
   if (numero_(param['AVISO SO DIAS UTEIS']) === 1 && (dia === 0 || dia === 6)) {
-    Logger.log('Fim de semana e AVISO SO DIAS UTEIS = 1. Nada enviado.');
+    Logger.log('Produção: fim de semana e AVISO SO DIAS UTEIS = 1. Nada enviado.');
     return;
   }
 
@@ -731,4 +748,387 @@ function fmt_(d) {
 
 function escapar_(s) {
   return texto_(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* =====================================================================
+   LANÇAMENTOS
+   Segundo painel da cervejaria, planilha separada, MESMO robô e MESMO
+   bot: só mais duas mensagens saindo pelo token que já está aqui.
+   O id da planilha fica nas Propriedades do script (SHEET_LANC), gravado
+   pela função criarPlanilhaLancamentos na primeira vez.
+   ===================================================================== */
+
+var COLS_LANC = {
+  Lancamentos: ['Codigo','Cerveja','Estilo','Lote','Data Alvo','Status','Responsavel',
+                'Volume (L)','Canal','Observacoes'],
+  Briefing:    ['Codigo','Conceito','Publico','Posicionamento','Diferenciais','Preco Alvo',
+                'Status','Aprovado Por','Data Aprovacao','Observacoes'],
+  Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Responsavel','Inicio','Prazo',
+                'Status','Observacoes'],
+  Equipes:     ['Equipe','Rotulo','Cor','Ordem'],
+  Pessoas:     ['Nome','Email','Equipe','Telegram Chat ID','Recebe Resumo','Ativo','Observacoes'],
+  Modelos:     ['Equipe','Tarefa','O Que Fazer','Dias Antes','Duracao Dias','Ordem'],
+  Parametros:  ['Parametro','Valor','Observacao'],
+  Usuarios:    ['Email','Nome','Perfil','Observacoes'],
+};
+
+var SEED_EQUIPES = [
+  ['PRODUCAO',  'Produção',        '#d9a12b', 1],
+  ['MARKETING', 'Marketing',       '#3987e5', 2],
+  ['CONTEUDO',  'Conteúdo',        '#d55181', 3],
+  ['DESIGN',    'Design / Rótulo', '#199e70', 4],
+];
+
+var SEED_MODELOS = [
+  ['MARKETING','Fechar o briefing do lançamento','Escrever conceito, público, posicionamento e data alvo, e levar para aprovação na aba Briefing.',70,5,1],
+  ['PRODUCAO','Definir receita e volume','Fechar a receita, o volume do lote e em qual tanque ele entra.',60,3,1],
+  ['DESIGN','Conceito do rótulo','Propor dois ou três caminhos de rótulo a partir do briefing aprovado.',55,7,1],
+  ['PRODUCAO','Comprar insumos','Cotar e comprar malte, lúpulo e fermento com prazo de entrega antes da brassagem.',50,5,2],
+  ['MARKETING','Plano de campanha','Definir a ideia da campanha, os canais e o que cada um recebe.',45,5,2],
+  ['DESIGN','Arte e aprovação do rótulo','Fechar a arte escolhida e aprovar com o responsável do lançamento.',45,10,2],
+  ['PRODUCAO','Brassagem','Executar a brassagem do lote conforme a receita.',40,1,3],
+  ['PRODUCAO','Acompanhar fermentação e maturação','Medir densidade e temperatura e registrar no painel de produção.',39,25,4],
+  ['MARKETING','Definir verba e canais','Fechar quanto vai ser investido e onde.',38,2,3],
+  ['CONTEUDO','Pauta da captação','Listar as fotos e os vídeos necessários e montar o roteiro.',35,3,1],
+  ['DESIGN','Fechar arquivo para a gráfica','Enviar o arquivo final fechado e confirmar o prazo de impressão.',32,2,3],
+  ['CONTEUDO','Agendar a captação','Marcar data, local e equipe da captação.',30,1,2],
+  ['MARKETING','Produzir as peças','Criar os posts, e-mails e peças de mídia da campanha.',25,7,4],
+  ['CONTEUDO','Captação de foto e vídeo','Executar a captação conforme a pauta.',20,2,3],
+  ['DESIGN','Receber os rótulos impressos','Conferir a impressão e liberar para a produção.',15,1,4],
+  ['CONTEUDO','Edição e entrega do material','Editar e entregar as fotos e os vídeos para o marketing.',14,5,4],
+  ['MARKETING','Agendar as publicações','Programar os posts e os envios nas datas combinadas.',12,2,5],
+  ['PRODUCAO','Envase e rotulagem','Envasar o lote e aplicar os rótulos.',10,2,5],
+  ['MARKETING','Disparo da campanha','Publicar e acompanhar a campanha de lançamento.',3,3,6],
+];
+
+var SEED_PARAM_LANC = [
+  ['TELEGRAM ATIVO', 1, 'Chave geral dos avisos deste painel'],
+  ['RESUMO ATIVO', 1, 'Liga o resumo diário dos lançamentos'],
+  ['RESUMO HORA', 8, 'Hora do resumo diário'],
+  ['COBRANCA ATIVA', 1, 'Liga a cobrança individual por tarefa'],
+  ['COBRANCA HORA', 8, 'Hora da cobrança individual'],
+  ['AVISO TAREFA DIAS', 5, 'Dias de antecedência para cobrar uma tarefa'],
+  ['AVISO SO DIAS UTEIS', 0, '1 = não manda sábado e domingo'],
+];
+
+function idLancamentos_() {
+  return PropertiesService.getScriptProperties().getProperty('SHEET_LANC');
+}
+
+/**
+ * Execute UMA vez. Cria a planilha dos lançamentos já com todas as abas,
+ * os cabeçalhos, as quatro equipes e o roteiro padrão de tarefas, e guarda
+ * o id nas Propriedades do script. O log mostra o id e o endereço.
+ */
+function criarPlanilhaLancamentos() {
+  var props = PropertiesService.getScriptProperties();
+  var ja = props.getProperty('SHEET_LANC');
+  if (ja) {
+    Logger.log('Já existe uma planilha de lançamentos: ' + ja);
+    Logger.log('https://docs.google.com/spreadsheets/d/' + ja + '/edit');
+    return;
+  }
+  var ss = SpreadsheetApp.create('Geezer — Lançamentos');
+  var ordem = ['Lancamentos','Briefing','Tarefas','Equipes','Pessoas','Modelos','Parametros','Usuarios'];
+  ordem.forEach(function (nome, i) {
+    var aba = i === 0 ? ss.getSheets()[0].setName(nome) : ss.insertSheet(nome);
+    var cab = COLS_LANC[nome];
+    aba.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold');
+    aba.setFrozenRows(1);
+    var seed = nome === 'Equipes' ? SEED_EQUIPES
+             : nome === 'Modelos' ? SEED_MODELOS
+             : nome === 'Parametros' ? SEED_PARAM_LANC
+             : nome === 'Usuarios' ? [[Session.getEffectiveUser().getEmail(), '', 'ADMIN', 'criou a planilha']]
+             : null;
+    if (seed) aba.getRange(2, 1, seed.length, seed[0].length).setValues(seed);
+    aba.autoResizeColumns(1, cab.length);
+  });
+  props.setProperty('SHEET_LANC', ss.getId());
+  Logger.log('PLANILHA CRIADA');
+  Logger.log('SHEET_LANC = ' + ss.getId());
+  Logger.log(ss.getUrl());
+}
+
+/* ---------- leitura ---------- */
+function lerAbaLanc_(nome) {
+  var id = idLancamentos_();
+  if (!id) return [];
+  var aba = SpreadsheetApp.openById(id).getSheetByName(nome);
+  if (!aba) return [];
+  var v = aba.getDataRange().getDisplayValues();
+  if (v.length < 2) return [];
+  var cab = v[0], out = [];
+  for (var i = 1; i < v.length; i++) {
+    var o = {}, vazia = true;
+    for (var j = 0; j < cab.length; j++) {
+      o[cab[j]] = v[i][j];
+      if (String(v[i][j] || '').trim()) vazia = false;
+    }
+    if (!vazia) out.push(o);
+  }
+  return out;
+}
+
+function paramLanc_() {
+  var out = {};
+  lerAbaLanc_('Parametros').forEach(function (r) {
+    var p = chave_(r['Parametro']);
+    if (p) out[p] = r['Valor'];
+  });
+  return out;
+}
+
+function gravarParamLanc_(nome, valor) {
+  try {
+    var id = idLancamentos_(); if (!id) return;
+    var aba = SpreadsheetApp.openById(id).getSheetByName('Parametros');
+    if (!aba) return;
+    var v = aba.getDataRange().getDisplayValues();
+    var alvo = chave_(nome);
+    for (var i = 1; i < v.length; i++) {
+      if (chave_(v[i][0]) === alvo) { aba.getRange(i + 1, 2).setValue(valor); return; }
+    }
+    aba.appendRow([nome, valor, '']);
+  } catch (e) { Logger.log('Não deu para gravar ' + nome + ' nos lançamentos: ' + e); }
+}
+
+/** Equipes na ordem, com o rótulo que aparece na tela. */
+function equipesLanc_() {
+  return lerAbaLanc_('Equipes')
+    .filter(function (r) { return texto_(r['Equipe']); })
+    .map(function (r) {
+      return { equipe: chave_(r['Equipe']), rotulo: texto_(r['Rotulo']) || chave_(r['Equipe']),
+               ordem: numero_(r['Ordem']) || 99 };
+    })
+    .sort(function (a, b) { return a.ordem - b.ordem; });
+}
+
+/** Lançamentos vivos, com as tarefas já classificadas. */
+function lancamentosVivos_() {
+  var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  var tarefas = lerAbaLanc_('Tarefas');
+  return lerAbaLanc_('Lancamentos')
+    .filter(function (r) { return texto_(r['Codigo']); })
+    .filter(function (r) {
+      var s = chave_(r['Status']);
+      return s !== 'CANCELADO' && s !== 'LANCADO';
+    })
+    .map(function (r) {
+      var cod = chave_(r['Codigo']);
+      var minhas = tarefas.filter(function (t) { return chave_(t['Codigo']) === cod && texto_(t['Tarefa']); })
+        .map(function (t) {
+          var prazo = data_(t['Prazo']);
+          var feita = chave_(t['Status']) === 'FEITO';
+          return { equipe: chave_(t['Equipe']), tarefa: texto_(t['Tarefa']),
+                   acao: texto_(t['O Que Fazer']), responsavel: texto_(t['Responsavel']),
+                   prazo: prazo, feita: feita,
+                   dias: prazo ? dias_(hoje, prazo) : null,
+                   atrasada: !feita && prazo && prazo < hoje };
+        });
+      var alvo = data_(r['Data Alvo']);
+      return { codigo: texto_(r['Codigo']), cerveja: texto_(r['Cerveja']) || cod,
+               status: chave_(r['Status']), alvo: alvo,
+               dias: alvo ? dias_(hoje, alvo) : null,
+               responsavel: texto_(r['Responsavel']),
+               tarefas: minhas,
+               feitas: minhas.filter(function (t) { return t.feita; }).length,
+               atrasadas: minhas.filter(function (t) { return t.atrasada; }).length };
+    })
+    .sort(function (a, b) { return (a.alvo || new Date(2100, 0, 1)) - (b.alvo || new Date(2100, 0, 1)); });
+}
+
+/* ---------- 1. resumo diário dos lançamentos ---------- */
+function montarResumoLancamentos_(teste) {
+  var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  var ls = lancamentosVivos_();
+  var equipes = equipesLanc_();
+  var L = [];
+
+  L.push('🚀 <b>Geezer · lançamentos</b> — ' + fmt_(hoje));
+  if (teste) L.push('<i>(mensagem de teste)</i>');
+  L.push('');
+
+  if (!ls.length) { L.push('Nenhum lançamento em andamento.'); }
+
+  ls.forEach(function (l) {
+    var quando = l.dias == null ? 'sem data'
+      : l.dias < 0 ? 'passou há ' + Math.abs(l.dias) + 'd'
+      : l.dias === 0 ? '<b>é hoje</b>'
+      : 'faltam <b>' + l.dias + 'd</b>';
+    L.push('<b>' + escapar_(l.cerveja) + '</b> · ' + escapar_(l.codigo)
+      + ' — ' + quando + (l.alvo ? ' (' + fmt_(l.alvo) + ')' : ''));
+    if (!l.tarefas.length) {
+      L.push('     sem tarefas geradas ainda');
+    } else {
+      equipes.forEach(function (eq) {
+        var t = l.tarefas.filter(function (x) { return x.equipe === eq.equipe; });
+        if (!t.length) return;
+        var f = t.filter(function (x) { return x.feita; }).length;
+        var a = t.filter(function (x) { return x.atrasada; }).length;
+        L.push('     ' + (f === t.length ? '✅' : a ? '🔴' : '•') + ' '
+          + escapar_(eq.rotulo) + ' ' + f + '/' + t.length
+          + (a ? ' · ' + a + ' em atraso' : ''));
+      });
+    }
+    L.push('');
+  });
+
+  var semDono = [];
+  ls.forEach(function (l) {
+    l.tarefas.forEach(function (t) {
+      if (!t.feita && !t.responsavel) semDono.push(l.cerveja + ' · ' + t.tarefa);
+    });
+  });
+  if (semDono.length) {
+    L.push('⚠️ <b>' + semDono.length + ' tarefa(s) sem responsável</b>');
+    semDono.slice(0, 6).forEach(function (s) { L.push('     ' + escapar_(s)); });
+    if (semDono.length > 6) L.push('     e mais ' + (semDono.length - 6) + '…');
+    L.push('');
+  }
+
+  L.push('Painel: ' + PAINEL + 'lancamentos');
+  return L.join('\n');
+}
+
+function enviarResumoLancamentos_(teste, chatForcado) {
+  var destinos = [];
+  if (chatForcado) destinos = [{ nome: 'você', chat: chatForcado }];
+  else lerAbaLanc_('Pessoas').forEach(function (p) {
+    if (chave_(p['Ativo']) === 'NAO') return;
+    if (chave_(p['Recebe Resumo']) !== 'SIM') return;
+    if (!texto_(p['Telegram Chat ID'])) return;
+    destinos.push({ nome: texto_(p['Nome']), chat: texto_(p['Telegram Chat ID']) });
+  });
+  if (!destinos.length) {
+    Logger.log('Lançamentos: ninguém com "Recebe Resumo = SIM" e Chat ID.');
+    return -1;
+  }
+  var msg = montarResumoLancamentos_(teste);
+  var log = [], ok = 0;
+  destinos.forEach(function (d) {
+    var r = enviarTelegram_(d.chat, msg);
+    if (r.ok) ok++;
+    log.push([new Date(), d.nome, d.chat, 1, r.ok ? 'ENVIADO' : 'ERRO: ' + r.erro,
+              teste ? 'LANC RESUMO (TESTE)' : 'LANC RESUMO']);
+    Logger.log((r.ok ? 'OK ' : 'FALHA ') + 'resumo de lançamentos para ' + d.nome);
+  });
+  gravarLog_(log);
+  return ok;
+}
+
+/* ---------- 2. cobrança por pessoa ---------- */
+function cobrarLancamentos_(teste, chatForcado) {
+  var param = paramLanc_();
+  var janela = param['AVISO TAREFA DIAS'] != null ? numero_(param['AVISO TAREFA DIAS']) : 5;
+  var pessoas = lerAbaLanc_('Pessoas').filter(function (p) {
+    return chave_(p['Ativo']) !== 'NAO' && texto_(p['Telegram Chat ID']) && texto_(p['Nome']);
+  });
+  var porNome = {};
+  pessoas.forEach(function (p) { porNome[chave_(p['Nome'])] = p; });
+
+  var ls = lancamentosVivos_();
+  var porPessoa = {}, semDono = 0, semChat = {};
+
+  ls.forEach(function (l) {
+    l.tarefas.forEach(function (t) {
+      if (t.feita) return;
+      if (t.dias == null || t.dias > janela) return;      // ainda longe do prazo
+      if (!t.responsavel) { semDono++; return; }
+      var p = porNome[chave_(t.responsavel)];
+      /* Tem dono, mas o dono não tem Chat ID (ou nem está cadastrado): a
+         tarefa some da cobrança sem ninguém perceber. Registra no log. */
+      if (!p) { semChat[t.responsavel] = (semChat[t.responsavel] || 0) + 1; return; }
+      var chat = chatForcado || texto_(p['Telegram Chat ID']);
+      porPessoa[chat] = porPessoa[chat] || { nome: texto_(p['Nome']), itens: [] };
+      porPessoa[chat].itens.push({ l: l, t: t });
+    });
+  });
+
+  var log = [], enviadas = 0;
+  Object.keys(porPessoa).forEach(function (chat) {
+    var p = porPessoa[chat];
+    p.itens.sort(function (a, b) { return a.t.prazo - b.t.prazo; });
+    var atr = p.itens.filter(function (i) { return i.t.atrasada; }).length;
+    var M = [];
+    M.push('🚀 <b>Geezer · suas tarefas de lançamento</b>');
+    if (teste) M.push('<i>(mensagem de teste)</i>');
+    M.push('Olá, ' + escapar_(p.nome) + '! Você tem <b>' + p.itens.length + '</b> tarefa(s)'
+      + (atr ? ', sendo <b>' + atr + ' em atraso</b>' : '') + '.');
+    M.push('');
+    p.itens.forEach(function (i) {
+      var q = i.t.dias < 0 ? '🔴 ' + Math.abs(i.t.dias) + 'd em atraso'
+            : i.t.dias === 0 ? '🟡 para hoje'
+            : '🟢 em ' + i.t.dias + 'd';
+      M.push(q + ' — <b>' + escapar_(i.t.tarefa) + '</b>');
+      M.push('     ' + escapar_(i.l.cerveja) + ' · lançamento ' + fmt_(i.l.alvo)
+        + ' · prazo ' + fmt_(i.t.prazo));
+      if (i.t.acao) M.push('     ➜ ' + escapar_(i.t.acao));
+      M.push('');
+    });
+    M.push('Painel: ' + PAINEL + 'lancamentos');
+
+    var r = enviarTelegram_(chat, M.join('\n'));
+    if (r.ok) enviadas++;
+    log.push([new Date(), p.nome, chat, p.itens.length, r.ok ? 'ENVIADO' : 'ERRO: ' + r.erro,
+              teste ? 'LANC COBRANCA (TESTE)' : 'LANC COBRANCA']);
+    Logger.log((r.ok ? 'OK ' : 'FALHA ') + p.nome + ' (' + p.itens.length + ' tarefas de lançamento)');
+  });
+
+  if (semDono) {
+    Logger.log('Lançamentos: ' + semDono + ' tarefa(s) na janela sem responsável.');
+    log.push([new Date(), '—', '—', semDono, 'SEM RESPONSAVEL', teste ? 'LANC COBRANCA (TESTE)' : 'LANC COBRANCA']);
+  }
+  Object.keys(semChat).forEach(function (nome) {
+    Logger.log('Lançamentos: ' + nome + ' tem ' + semChat[nome] + ' tarefa(s) mas não tem Telegram Chat ID.');
+    log.push([new Date(), nome, '—', semChat[nome], 'SEM CHAT ID',
+              teste ? 'LANC COBRANCA (TESTE)' : 'LANC COBRANCA']);
+  });
+  gravarLog_(log);
+  return enviadas;
+}
+
+/* ---------- o que a rodada de hora em hora chama ---------- */
+function rodadaLancamentos_(agora, hoje, carimbo) {
+  if (!idLancamentos_()) return;                 // painel de lançamentos ainda não criado
+  var param = paramLanc_();
+  gravarParamLanc_('ROBO ULTIMA CHECAGEM', carimbo);
+
+  if (numero_(param['TELEGRAM ATIVO']) === 0) return;
+  var dia = agora.getDay();
+  if (numero_(param['AVISO SO DIAS UTEIS']) === 1 && (dia === 0 || dia === 6)) return;
+
+  var props = PropertiesService.getScriptProperties();
+
+  var hR = param['RESUMO HORA'] != null ? Math.round(numero_(param['RESUMO HORA'])) : HORA_PADRAO;
+  if (numero_(param['RESUMO ATIVO']) !== 0 && agora.getHours() >= hR &&
+      props.getProperty('LANC_ULTIMO_RESUMO') !== hoje) {
+    var n = enviarResumoLancamentos_(false, null);
+    if (n >= 0) {
+      props.setProperty('LANC_ULTIMO_RESUMO', hoje);
+      gravarParamLanc_('ROBO ULTIMO RESUMO', carimbo + ' · ' + n + ' mensagem(ns)');
+    }
+  }
+
+  var hC = param['COBRANCA HORA'] != null ? Math.round(numero_(param['COBRANCA HORA'])) : HORA_PADRAO;
+  if (numero_(param['COBRANCA ATIVA']) !== 0 && agora.getHours() >= hC &&
+      props.getProperty('LANC_ULTIMA_COBRANCA') !== hoje) {
+    var c = cobrarLancamentos_(false, null);
+    props.setProperty('LANC_ULTIMA_COBRANCA', hoje);
+    gravarParamLanc_('ROBO ULTIMA COBRANCA', carimbo + ' · ' + c + ' mensagem(ns)');
+  }
+}
+
+/** Testes manuais: mandam só para o primeiro Chat ID cadastrado. */
+function testarResumoLancamentos() {
+  enviarResumoLancamentos_(true, primeiroChatLanc_());
+}
+function testarCobrancaLancamentos() {
+  cobrarLancamentos_(true, primeiroChatLanc_());
+}
+function primeiroChatLanc_() {
+  var p = lerAbaLanc_('Pessoas');
+  for (var i = 0; i < p.length; i++) {
+    if (texto_(p[i]['Telegram Chat ID'])) return texto_(p[i]['Telegram Chat ID']);
+  }
+  throw new Error('Nenhuma pessoa com Telegram Chat ID na planilha de lançamentos.');
 }
