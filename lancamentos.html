@@ -511,8 +511,6 @@
       <select id="tfLanc" onchange="renderTarefas()"></select>
       <label for="tfEquipe">Equipe</label>
       <select id="tfEquipe" onchange="renderTarefas()"></select>
-      <label for="tfResp">Responsável</label>
-      <select id="tfResp" onchange="renderTarefas()"></select>
       <label for="tfStatus">Status</label>
       <select id="tfStatus" onchange="renderTarefas()"></select>
       <label class="check"><input type="checkbox" id="tfAtraso" onchange="renderTarefas()"> Só atrasadas</label>
@@ -569,8 +567,9 @@
       <div class="panel-head">
         <div>
           <h2>Pessoas</h2>
-          <p class="hint">Quem executa. O Chat ID do Telegram é o que permite o robô cobrar a pessoa direto —
-            ela precisa falar com o bot uma vez antes.</p>
+          <p class="hint">As tarefas são da <b>equipe</b>, não de uma pessoa. Aqui você diz quem recebe
+            no Telegram por equipe — todo mundo ativo da equipe recebe as tarefas dela. O Chat ID só
+            funciona depois que a pessoa mandar uma mensagem para o bot uma vez.</p>
         </div>
         <button class="btn btn-primary" id="novaPessoaBtn" style="display:none;" onclick="openPessoaModal(0)">+ Pessoa</button>
       </div>
@@ -720,7 +719,7 @@ const COLS = {
   Briefing:    ['Codigo','Conceito','Publico','Posicionamento','Diferenciais',
                 'Preco Litro Barril PET','Preco Litro Barril Inox','Preco Lata',
                 'Status','Aprovado Por','Data Aprovacao','Observacoes'],
-  Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Responsavel','Inicio','Prazo',
+  Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Inicio','Prazo',
                 'Status','Observacoes'],
   Equipes:     ['Equipe','Rotulo','Cor','Ordem'],
   Pessoas:     ['Nome','Email','Equipe','Telegram Chat ID','Recebe Resumo','Ativo','Observacoes'],
@@ -1098,7 +1097,6 @@ function janelaProducao(l){
 function ehAdmin(){ return key(usuarioEmail) === key(ADMIN); }
 const pessoasAtivas = () => (DB.pessoas || [])
   .filter(p => norm(p['Nome']) && key(p['Ativo']) !== 'NAO');
-const nomesPessoas = () => pessoasAtivas().map(p => norm(p['Nome']));
 
 function proximoCodigo(){
   const nums = (DB.lancamentos || []).map(r => {
@@ -1183,7 +1181,7 @@ function renderPainel(){
 
   /* Precisa de atenção */
   document.getElementById('thAtencao').innerHTML =
-    ['Prazo','Situação','Tarefa','Lançamento','Equipe','Responsável']
+    ['Prazo','Situação','Tarefa','Lançamento','Equipe']
     .map(c => `<th>${c}</th>`).join('');
   const atencao = todos.filter(l => !l.cancelado).flatMap(l =>
       l.tarefas.filter(t => !t.feita && t.dias != null && t.dias <= 7).map(t => ({ t, l })))
@@ -1195,8 +1193,7 @@ function renderPainel(){
       <td><b>${esc(t['Tarefa'])}</b>${t['O Que Fazer'] ? `<div class="acao">➜ ${esc(t['O Que Fazer'])}</div>` : ''}</td>
       <td>${esc(l.cerveja)}</td>
       <td>${pillEquipe(t.equipe)}</td>
-      <td>${esc(t['Responsavel']) || '<span style="color:var(--red)">sem dono</span>'}</td>
-    </tr>`).join('') || '<tr><td class="empty" colspan="6">Nada vencendo nos próximos 7 dias.</td></tr>';
+    </tr>`).join('') || '<tr><td class="empty" colspan="5">Nada vencendo nos próximos 7 dias.</td></tr>';
 }
 
 /* =====================================================================
@@ -1337,7 +1334,6 @@ function renderDetalhe(){
             ${t['O Que Fazer'] ? `<div class="acao">➜ ${esc(t['O Que Fazer'])}</div>` : ''}</td>
         <td style="white-space:nowrap">${fmtDateShort(t.inicioD)} → ${fmtDateShort(t.prazoD)}</td>
         <td>${badgeStatusTarefa(t)}</td>
-        <td>${esc(t['Responsavel']) || '<span style="color:var(--red)">sem dono</span>'}</td>
         ${podeEditar ? `<td><button class="btn icon-btn" onclick="openTarefaModal(${t._row})">✏️</button></td>` : ''}
       </tr>`).join('');
     const feitas = ts.filter(t => t.feita).length;
@@ -1377,36 +1373,36 @@ function renderTarefas(){
 
   const fL = document.getElementById('tfLanc').value;
   const fE = document.getElementById('tfEquipe').value;
-  const fR = document.getElementById('tfResp').value;
   const fS = document.getElementById('tfStatus').value;
   const soAtraso = document.getElementById('tfAtraso').checked;
 
   const abertas = linhas.filter(x => !x.t.feita);
+  /* Sem nome na tarefa, quem corre risco de não ser cobrado é a EQUIPE que
+     não tem ninguém com Telegram. */
+  const mudas = [...new Set(abertas.map(x => x.t.equipe))]
+    .filter(e => !pessoasAtivas().some(p => key(p['Equipe']) === e && norm(p['Telegram Chat ID'])));
   document.getElementById('kpiTarefas').innerHTML = [
     kpi('Tarefas em aberto', String(abertas.length), '', 'de todos os lançamentos ativos'),
     kpi('Atrasadas', String(abertas.filter(x => x.t.atrasada).length),
         abertas.some(x => x.t.atrasada) ? 'neg' : 'pos', 'passaram do prazo'),
-    kpi('Sem responsável', String(abertas.filter(x => !norm(x.t['Responsavel'])).length),
-        abertas.some(x => !norm(x.t['Responsavel'])) ? 'warn' : 'pos', 'ninguém vai ser cobrado'),
+    kpi('Equipes sem Telegram', String(mudas.length), mudas.length ? 'warn' : 'pos',
+        mudas.length ? mudas.map(rotuloEquipe).join(', ') : 'todas com alguém para receber'),
     kpi('Feitas', String(linhas.length - abertas.length), 'pos', `de ${linhas.length} no total`),
   ].join('');
 
   opcoes(document.getElementById('tfLanc'), todos.map(l => l.codigo), 'Todos');
   opcoes(document.getElementById('tfEquipe'), equipesOrdenadas().map(e => e.rotulo), 'Todas');
-  opcoes(document.getElementById('tfResp'),
-         [...new Set(linhas.map(x => norm(x.t['Responsavel'])).filter(Boolean))].sort(), 'Todos');
   opcoes(document.getElementById('tfStatus'), STATUS_TAREFA, 'Todos');
 
   linhas = linhas.filter(({t,l}) =>
     (!fL || key(l.codigo) === key(fL)) &&
     (!fE || key(rotuloEquipe(t.equipe)) === key(fE)) &&
-    (!fR || key(t['Responsavel']) === key(fR)) &&
     (!fS || key(t['Status']) === key(fS)) &&
     (!soAtraso || t.atrasada))
     .sort((a,b) => (a.t.prazoD||0) - (b.t.prazoD||0));
 
   document.getElementById('thTarefas').innerHTML =
-    ['Prazo','Situação','Tarefa','Lançamento','Equipe','Responsável']
+    ['Prazo','Situação','Tarefa','Lançamento','Equipe']
     .map(c => `<th>${c}</th>`).join('') + (podeEditar ? '<th></th>' : '');
 
   document.querySelector('#tblTarefas tbody').innerHTML = linhas.map(({t,l}) => `
@@ -1417,13 +1413,12 @@ function renderTarefas(){
           ${t['O Que Fazer'] ? `<div class="acao">➜ ${esc(t['O Que Fazer'])}</div>` : ''}</td>
       <td class="row-click" onclick="abrirLancamento('${esc(l.codigo)}')">${esc(l.cerveja)}</td>
       <td>${pillEquipe(t.equipe)}</td>
-      <td>${esc(t['Responsavel']) || '<span style="color:var(--red)">sem dono</span>'}</td>
       ${podeEditar ? `<td><button class="btn icon-btn" onclick="openTarefaModal(${t._row})">✏️</button></td>` : ''}
-    </tr>`).join('') || `<tr><td class="empty" colspan="${podeEditar?7:6}">Nenhuma tarefa com esses filtros.</td></tr>`;
+    </tr>`).join('') || `<tr><td class="empty" colspan="${podeEditar?6:5}">Nenhuma tarefa com esses filtros.</td></tr>`;
 }
 
 function limparFiltrosTarefas(){
-  ['tfLanc','tfEquipe','tfResp','tfStatus'].forEach(id => document.getElementById(id).value = '');
+  ['tfLanc','tfEquipe','tfStatus'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('tfAtraso').checked = false;
   renderTarefas();
 }
@@ -1598,7 +1593,7 @@ function openLancModal(row){
     campo('Lote','text', g('Lote')),
     campo('Data Alvo','date', g('Data Alvo') ? toISO(parseDate(g('Data Alvo'))) : ''),
     campo('Status','select', r ? g('Status') : 'BRIEFING', STATUS_LANC),
-    campo('Responsavel','select', g('Responsavel'), nomesPessoas()),
+    campo('Responsavel','text', g('Responsavel')),
     campo('Volume (L)','number', g('Volume (L)')),
     campo('Canal','text', g('Canal')),
     campo('Observacoes','text', g('Observacoes'), null, true),
@@ -1676,7 +1671,7 @@ function openBriefModal(){
     campo('Preco Litro Barril Inox','text', g('Preco Litro Barril Inox')),
     campo('Preco Lata','text', g('Preco Lata')),
     campo('Status','select', g('Status') || 'RASCUNHO', STATUS_BRIEF),
-    campo('Aprovado Por','select', g('Aprovado Por'), nomesPessoas()),
+    campo('Aprovado Por','text', g('Aprovado Por')),
     campo('Observacoes','text', g('Observacoes'), null, true),
   ].join('');
   document.getElementById('f_Preco_Litro_Barril_PET').insertAdjacentHTML('afterend',
@@ -1722,7 +1717,6 @@ function openTarefaModal(row){
     campo('Equipe','select', g('Equipe'), equipesOrdenadas().map(e => e.equipe)),
     campo('Tarefa','text', g('Tarefa')),
     campo('O Que Fazer','textarea', g('O Que Fazer'), null, true),
-    campo('Responsavel','select', g('Responsavel'), nomesPessoas()),
     campo('Inicio','date', g('Inicio') ? toISO(parseDate(g('Inicio'))) : ''),
     campo('Prazo','date', g('Prazo') ? toISO(parseDate(g('Prazo'))) : ''),
     campo('Status','select', g('Status') || 'A FAZER', STATUS_TAREFA),
@@ -1864,16 +1858,12 @@ async function gerarTarefas(){
       const prazo = addDias(l.alvo, -antes);
       const inicio = addDias(prazo, -dur);
       proximo += 1;
-      /* Responsável sugerido: quem estiver na equipe, se houver uma pessoa só. */
-      const daEquipe = pessoasAtivas().filter(p => key(p['Equipe']) === key(m['Equipe']));
-      const resp = daEquipe.length === 1 ? norm(daEquipe[0]['Nome']) : '';
       novos.push(linhaPara('tarefas', {
         'ID': 'T' + String(proximo).padStart(4,'0'),
         'Codigo': l.codigo,
         'Equipe': key(m['Equipe']),
         'Tarefa': norm(m['Tarefa']),
         'O Que Fazer': norm(m['O Que Fazer']),
-        'Responsavel': resp,
         'Inicio': fmtDate(inicio),
         'Prazo': fmtDate(prazo),
         'Status': 'A FAZER',

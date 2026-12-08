@@ -763,7 +763,7 @@ var COLS_LANC = {
                 'Volume (L)','Canal','Observacoes'],
   Briefing:    ['Codigo','Conceito','Publico','Posicionamento','Diferenciais','Preco Alvo',
                 'Status','Aprovado Por','Data Aprovacao','Observacoes'],
-  Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Responsavel','Inicio','Prazo',
+  Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Inicio','Prazo',
                 'Status','Observacoes'],
   Equipes:     ['Equipe','Rotulo','Cor','Ordem'],
   Pessoas:     ['Nome','Email','Equipe','Telegram Chat ID','Recebe Resumo','Ativo','Observacoes'],
@@ -920,7 +920,7 @@ function lancamentosVivos_() {
           var prazo = data_(t['Prazo']);
           var feita = chave_(t['Status']) === 'FEITO';
           return { equipe: chave_(t['Equipe']), tarefa: texto_(t['Tarefa']),
-                   acao: texto_(t['O Que Fazer']), responsavel: texto_(t['Responsavel']),
+                   acao: texto_(t['O Que Fazer']),
                    prazo: prazo, feita: feita,
                    dias: prazo ? dias_(hoje, prazo) : null,
                    atrasada: !feita && prazo && prazo < hoje };
@@ -973,16 +973,23 @@ function montarResumoLancamentos_(teste) {
     L.push('');
   });
 
-  var semDono = [];
-  ls.forEach(function (l) {
-    l.tarefas.forEach(function (t) {
-      if (!t.feita && !t.responsavel) semDono.push(l.cerveja + ' · ' + t.tarefa);
+  /* Sem nome na tarefa, o risco é a EQUIPE não ter ninguém no Telegram. */
+  var pessoas = lerAbaLanc_('Pessoas');
+  var mudas = [];
+  equipes.forEach(function (eq) {
+    var temTarefa = ls.some(function (l) {
+      return l.tarefas.some(function (t) { return !t.feita && t.equipe === eq.equipe; });
     });
+    if (!temTarefa) return;
+    var tem = pessoas.some(function (p) {
+      return chave_(p['Equipe']) === eq.equipe && chave_(p['Ativo']) !== 'NAO'
+          && texto_(p['Telegram Chat ID']);
+    });
+    if (!tem) mudas.push(eq.rotulo);
   });
-  if (semDono.length) {
-    L.push('⚠️ <b>' + semDono.length + ' tarefa(s) sem responsável</b>');
-    semDono.slice(0, 6).forEach(function (s) { L.push('     ' + escapar_(s)); });
-    if (semDono.length > 6) L.push('     e mais ' + (semDono.length - 6) + '…');
+  if (mudas.length) {
+    L.push('⚠️ <b>Equipe sem ninguém no Telegram:</b> ' + escapar_(mudas.join(', ')));
+    L.push('As tarefas delas aparecem no painel, mas ninguém é cobrado.');
     L.push('');
   }
 
@@ -1020,27 +1027,42 @@ function enviarResumoLancamentos_(teste, chatForcado) {
 function cobrarLancamentos_(teste, chatForcado) {
   var param = paramLanc_();
   var janela = param['AVISO TAREFA DIAS'] != null ? numero_(param['AVISO TAREFA DIAS']) : 5;
-  var pessoas = lerAbaLanc_('Pessoas').filter(function (p) {
-    return chave_(p['Ativo']) !== 'NAO' && texto_(p['Telegram Chat ID']) && texto_(p['Nome']);
+
+  /* A tarefa é da EQUIPE. Todo mundo ativo da equipe, com Chat ID, recebe
+     as tarefas dela — não existe mais dono com nome e sobrenome. */
+  var porEquipe = {};
+  lerAbaLanc_('Pessoas').forEach(function (p) {
+    if (chave_(p['Ativo']) === 'NAO') return;
+    if (!texto_(p['Telegram Chat ID'])) return;
+    var e = chave_(p['Equipe']);
+    if (!e) return;
+    (porEquipe[e] = porEquipe[e] || []).push(p);
   });
-  var porNome = {};
-  pessoas.forEach(function (p) { porNome[chave_(p['Nome'])] = p; });
+
+  var rotulo = {};
+  equipesLanc_().forEach(function (eq) { rotulo[eq.equipe] = eq.rotulo; });
 
   var ls = lancamentosVivos_();
-  var porPessoa = {}, semDono = 0, semChat = {};
+  var porPessoa = {}, mudas = {};
 
   ls.forEach(function (l) {
     l.tarefas.forEach(function (t) {
       if (t.feita) return;
       if (t.dias == null || t.dias > janela) return;      // ainda longe do prazo
-      if (!t.responsavel) { semDono++; return; }
-      var p = porNome[chave_(t.responsavel)];
-      /* Tem dono, mas o dono não tem Chat ID (ou nem está cadastrado): a
-         tarefa some da cobrança sem ninguém perceber. Registra no log. */
-      if (!p) { semChat[t.responsavel] = (semChat[t.responsavel] || 0) + 1; return; }
-      var chat = chatForcado || texto_(p['Telegram Chat ID']);
-      porPessoa[chat] = porPessoa[chat] || { nome: texto_(p['Nome']), itens: [] };
-      porPessoa[chat].itens.push({ l: l, t: t });
+      var equipe = porEquipe[t.equipe];
+      if (!equipe || !equipe.length) {
+        mudas[t.equipe] = (mudas[t.equipe] || 0) + 1;
+        return;
+      }
+      equipe.forEach(function (p) {
+        var chat = chatForcado || texto_(p['Telegram Chat ID']);
+        porPessoa[chat] = porPessoa[chat] || { nome: texto_(p['Nome']), itens: [] };
+        /* No modo teste todos caem no mesmo chat; não repete a tarefa. */
+        var ja = porPessoa[chat].itens.some(function (i) {
+          return i.l.codigo === l.codigo && i.t.tarefa === t.tarefa && i.t.equipe === t.equipe;
+        });
+        if (!ja) porPessoa[chat].itens.push({ l: l, t: t });
+      });
     });
   });
 
@@ -1050,9 +1072,9 @@ function cobrarLancamentos_(teste, chatForcado) {
     p.itens.sort(function (a, b) { return a.t.prazo - b.t.prazo; });
     var atr = p.itens.filter(function (i) { return i.t.atrasada; }).length;
     var M = [];
-    M.push('🚀 <b>Geezer · suas tarefas de lançamento</b>');
+    M.push('🚀 <b>Geezer · tarefas de lançamento</b>');
     if (teste) M.push('<i>(mensagem de teste)</i>');
-    M.push('Olá, ' + escapar_(p.nome) + '! Você tem <b>' + p.itens.length + '</b> tarefa(s)'
+    M.push('Olá, ' + escapar_(p.nome) + '! A sua equipe tem <b>' + p.itens.length + '</b> tarefa(s)'
       + (atr ? ', sendo <b>' + atr + ' em atraso</b>' : '') + '.');
     M.push('');
     p.itens.forEach(function (i) {
@@ -1060,7 +1082,8 @@ function cobrarLancamentos_(teste, chatForcado) {
             : i.t.dias === 0 ? '🟡 para hoje'
             : '🟢 em ' + i.t.dias + 'd';
       M.push(q + ' — <b>' + escapar_(i.t.tarefa) + '</b>');
-      M.push('     ' + escapar_(i.l.cerveja) + ' · lançamento ' + fmt_(i.l.alvo)
+      M.push('     ' + escapar_(rotulo[i.t.equipe] || i.t.equipe)
+        + ' · ' + escapar_(i.l.cerveja) + ' · lançamento ' + fmt_(i.l.alvo)
         + ' · prazo ' + fmt_(i.t.prazo));
       if (i.t.acao) M.push('     ➜ ' + escapar_(i.t.acao));
       M.push('');
@@ -1074,15 +1097,13 @@ function cobrarLancamentos_(teste, chatForcado) {
     Logger.log((r.ok ? 'OK ' : 'FALHA ') + p.nome + ' (' + p.itens.length + ' tarefas de lançamento)');
   });
 
-  if (semDono) {
-    Logger.log('Lançamentos: ' + semDono + ' tarefa(s) na janela sem responsável.');
-    log.push([new Date(), '—', '—', semDono, 'SEM RESPONSAVEL', teste ? 'LANC COBRANCA (TESTE)' : 'LANC COBRANCA']);
-  }
-  Object.keys(semChat).forEach(function (nome) {
-    Logger.log('Lançamentos: ' + nome + ' tem ' + semChat[nome] + ' tarefa(s) mas não tem Telegram Chat ID.');
-    log.push([new Date(), nome, '—', semChat[nome], 'SEM CHAT ID',
+  Object.keys(mudas).forEach(function (e) {
+    Logger.log('Lançamentos: equipe ' + e + ' tem ' + mudas[e]
+      + ' tarefa(s) na janela e ninguém no Telegram.');
+    log.push([new Date(), rotulo[e] || e, '—', mudas[e], 'EQUIPE SEM TELEGRAM',
               teste ? 'LANC COBRANCA (TESTE)' : 'LANC COBRANCA']);
   });
+
   gravarLog_(log);
   return enviadas;
 }
