@@ -717,7 +717,8 @@ const TABS = {
 const COLS = {
   Lancamentos: ['Codigo','Cerveja','Estilo','Lote','Data Alvo','Status','Responsavel',
                 'Volume (L)','Canal','Observacoes'],
-  Briefing:    ['Codigo','Conceito','Publico','Posicionamento','Diferenciais','Preco Alvo',
+  Briefing:    ['Codigo','Conceito','Publico','Posicionamento','Diferenciais',
+                'Preco Litro Barril PET','Preco Litro Barril Inox','Preco Lata',
                 'Status','Aprovado Por','Data Aprovacao','Observacoes'],
   Tarefas:     ['ID','Codigo','Equipe','Tarefa','O Que Fazer','Responsavel','Inicio','Prazo',
                 'Status','Observacoes'],
@@ -851,9 +852,10 @@ async function apiFetch(url, opts){
   }
   return r.json();
 }
-function tabelaDeValores(values){
+function tabelaDeValores(values, guardaCab){
   if (!values || !values.length) return [];
   const headers = values[0].map(h => String(h == null ? '' : h).trim());
+  if (guardaCab) guardaCab(headers);
   return values.slice(1).map((r, i) => {
     const o = {};
     headers.forEach((h, j) => { o[h] = (r[j] != null) ? String(r[j]).trim() : ''; });
@@ -865,11 +867,13 @@ function tabelaDeValores(values){
 async function lerPlanilha(id, mapa){
   const chaves = Object.keys(mapa);
   const q = chaves.map(k => `ranges=${encodeURIComponent(mapa[k].name)}`).join('&');
-  const out = {}, faltando = [];
+  const out = {}, faltando = [], cab = {};
   try {
     const j = await apiGet(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`
                          + `&majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`);
-    (j.valueRanges || []).forEach((vr, i) => { out[chaves[i]] = tabelaDeValores(vr.values); });
+    (j.valueRanges || []).forEach((vr, i) => {
+      out[chaves[i]] = tabelaDeValores(vr.values, h => cab[chaves[i]] = h);
+    });
   } catch(e){
     /* Uma aba inexistente derruba o batchGet inteiro. Nesse caso lê uma a uma
        para descobrir quais faltam — é o que alimenta "Preparar planilha". */
@@ -878,12 +882,28 @@ async function lerPlanilha(id, mapa){
       try {
         const j = await apiGet(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/`
                              + `${encodeURIComponent(mapa[k].name)}?valueRenderOption=FORMATTED_VALUE`);
-        out[k] = tabelaDeValores(j.values);
+        out[k] = tabelaDeValores(j.values, h => cab[k] = h);
       } catch(e2){ out[k] = []; faltando.push(mapa[k].name); }
     }
   }
   out._faltando = faltando;
+  out._cab = cab;
   return out;
+}
+
+/* O cabeçalho REAL da aba manda na hora de gravar. Se alguém acrescentar
+   ou mover uma coluna na planilha, a escrita acompanha em vez de embaralhar
+   os dados. COLS é só o padrão de quando a aba ainda não existe.        */
+function cabDe(chaveTab){
+  const c = (DB._cab || {})[chaveTab];
+  return (c && c.length) ? c : (COLS[TABS[chaveTab].name] || []);
+}
+/** Monta a linha na ordem da aba, a partir de um objeto {coluna: valor}. */
+function linhaPara(chaveTab, mapa){
+  return cabDe(chaveTab).map(c => {
+    const v = mapa[c];
+    return v == null ? '' : String(v);
+  });
 }
 function appendRow(tabName, values, planilha){
   return apiFetch(
@@ -1268,7 +1288,16 @@ function renderDetalhe(){
       ${campoBrief('Público', b && b['Publico'])}
       ${campoBrief('Posicionamento', b && b['Posicionamento'])}
       ${campoBrief('Diferenciais', b && b['Diferenciais'])}
-      ${campoBrief('Preço alvo', b && b['Preco Alvo'])}
+      <div class="brief-campo"><div class="rot">Preços alvo</div>
+        <div class="val${b && (norm(b['Preco Litro Barril PET']) || norm(b['Preco Litro Barril Inox'])
+                               || norm(b['Preco Lata'])) ? '' : ' vazio'}">${
+          b && (norm(b['Preco Litro Barril PET']) || norm(b['Preco Litro Barril Inox']) || norm(b['Preco Lata']))
+            ? [['Barril PET', b['Preco Litro Barril PET'], '/L'],
+               ['Barril inox', b['Preco Litro Barril Inox'], '/L'],
+               ['Lata', b['Preco Lata'], '']]
+                .filter(x => norm(x[1]))
+                .map(x => `${esc(x[0])}: <b>R$ ${esc(norm(x[1]))}</b>${x[2]}`).join('<br>')
+            : 'não preenchido'}</div></div>
       ${b && norm(b['Aprovado Por']) ? `<p class="hint">Aprovado por ${esc(b['Aprovado Por'])} em ${esc(b['Data Aprovacao'])}.</p>` : ''}
     </div>`;
 
@@ -1327,7 +1356,9 @@ function renderDetalhe(){
 async function alternarFeito(id, feito){
   const t = (DB.tarefas || []).find(x => norm(x['ID']) === norm(id));
   if (!t) return;
-  const valores = COLS.Tarefas.map(c => c === 'Status' ? (feito ? 'FEITO' : 'A FAZER') : norm(t[c]));
+  const mapa = {}; cabDe('tarefas').forEach(c => mapa[c] = norm(t[c]));
+  mapa['Status'] = feito ? 'FEITO' : 'A FAZER';
+  const valores = linhaPara('tarefas', mapa);
   try {
     await updateRow(TABS.tarefas.name, t._row, valores);
     t['Status'] = feito ? 'FEITO' : 'A FAZER';
@@ -1585,10 +1616,13 @@ async function submitLanc(){
   const dup = (DB.lancamentos || []).some(x => x._row !== row && key(x['Codigo']) === key(get('Codigo')));
   if (dup) return toast('Já existe um lançamento com esse código.', false);
 
-  const valores = COLS.Lancamentos.map(c => {
-    if (c === 'Data Alvo')  return get(c) ? fmtDate(parseDate(get(c))) : '';
-    if (c === 'Volume (L)') return numOut(get(c));
-    return get(c);
+  const valores = linhaPara('lancamentos', {
+    'Codigo': get('Codigo'), 'Cerveja': get('Cerveja'), 'Estilo': get('Estilo'),
+    'Lote': get('Lote'),
+    'Data Alvo': get('Data Alvo') ? fmtDate(parseDate(get('Data Alvo'))) : '',
+    'Status': get('Status'), 'Responsavel': get('Responsavel'),
+    'Volume (L)': numOut(get('Volume (L)')), 'Canal': get('Canal'),
+    'Observacoes': get('Observacoes'),
   });
   const btn = document.getElementById('lancSaveBtn');
   btn.disabled = true; btn.textContent = 'Salvando…';
@@ -1614,7 +1648,9 @@ async function cancelarLancamento(){
   const r = (DB.lancamentos || []).find(x => x._row === row);
   if (!r) return;
   if (!confirm(`Marcar o lançamento ${norm(r['Codigo'])} como CANCELADO? As tarefas continuam na planilha.`)) return;
-  const valores = COLS.Lancamentos.map(c => c === 'Status' ? 'CANCELADO' : norm(r[c]));
+  const atual = {}; cabDe('lancamentos').forEach(c => atual[c] = norm(r[c]));
+  atual['Status'] = 'CANCELADO';
+  const valores = linhaPara('lancamentos', atual);
   try {
     await updateRow(TABS.lancamentos.name, row, valores);
     closeModal('lancOverlay');
@@ -1636,11 +1672,15 @@ function openBriefModal(){
     campo('Publico','textarea', g('Publico'), null, true),
     campo('Posicionamento','textarea', g('Posicionamento'), null, true),
     campo('Diferenciais','textarea', g('Diferenciais'), null, true),
-    campo('Preco Alvo','text', g('Preco Alvo')),
+    campo('Preco Litro Barril PET','text', g('Preco Litro Barril PET')),
+    campo('Preco Litro Barril Inox','text', g('Preco Litro Barril Inox')),
+    campo('Preco Lata','text', g('Preco Lata')),
     campo('Status','select', g('Status') || 'RASCUNHO', STATUS_BRIEF),
     campo('Aprovado Por','select', g('Aprovado Por'), nomesPessoas()),
     campo('Observacoes','text', g('Observacoes'), null, true),
   ].join('');
+  document.getElementById('f_Preco_Litro_Barril_PET').insertAdjacentHTML('afterend',
+    '<p class="hint" style="margin:6px 0 0">Preço por litro. O da lata é por unidade.</p>');
   abrirModal('briefOverlay');
 }
 
@@ -1649,11 +1689,11 @@ async function submitBrief(){
   const row = Number(form.dataset.row || 0);
   const get = c => { const el = form.querySelector(`[name="${CSS.escape(c)}"]`); return el ? el.value.trim() : ''; };
   const aprovado = key(get('Status')) === 'APROVADO';
-  const valores = COLS.Briefing.map(c => {
-    if (c === 'Codigo') return lancSelecionado;
-    if (c === 'Data Aprovacao') return aprovado ? fmtDate(hoje()) : '';
-    return get(c);
-  });
+  const mapa = {};
+  cabDe('briefing').forEach(c => mapa[c] = get(c));
+  mapa['Codigo'] = lancSelecionado;
+  mapa['Data Aprovacao'] = aprovado ? fmtDate(hoje()) : '';
+  const valores = linhaPara('briefing', mapa);
   const btn = document.getElementById('briefSaveBtn');
   btn.disabled = true; btn.textContent = 'Salvando…';
   try {
@@ -1700,12 +1740,13 @@ async function submitTarefa(){
   if (!get('Equipe')) return toast('Escolha a equipe.', false);
 
   const antiga = row ? (DB.tarefas || []).find(x => x._row === row) : null;
-  const valores = COLS.Tarefas.map(c => {
-    if (c === 'ID')     return antiga ? norm(antiga['ID']) : proximoIdTarefa();
-    if (c === 'Codigo') return cod;
-    if (c === 'Inicio' || c === 'Prazo') return get(c) ? fmtDate(parseDate(get(c))) : '';
-    return get(c);
-  });
+  const mapa = {};
+  cabDe('tarefas').forEach(c => mapa[c] = get(c));
+  mapa['ID']     = antiga ? norm(antiga['ID']) : proximoIdTarefa();
+  mapa['Codigo'] = cod;
+  mapa['Inicio'] = get('Inicio') ? fmtDate(parseDate(get('Inicio'))) : '';
+  mapa['Prazo']  = get('Prazo')  ? fmtDate(parseDate(get('Prazo')))  : '';
+  const valores = linhaPara('tarefas', mapa);
   const btn = document.getElementById('tarefaSaveBtn');
   btn.disabled = true; btn.textContent = 'Salvando…';
   try {
@@ -1826,7 +1867,7 @@ async function gerarTarefas(){
       /* Responsável sugerido: quem estiver na equipe, se houver uma pessoa só. */
       const daEquipe = pessoasAtivas().filter(p => key(p['Equipe']) === key(m['Equipe']));
       const resp = daEquipe.length === 1 ? norm(daEquipe[0]['Nome']) : '';
-      novos.push(COLS.Tarefas.map(c => ({
+      novos.push(linhaPara('tarefas', {
         'ID': 'T' + String(proximo).padStart(4,'0'),
         'Codigo': l.codigo,
         'Equipe': key(m['Equipe']),
@@ -1837,7 +1878,7 @@ async function gerarTarefas(){
         'Prazo': fmtDate(prazo),
         'Status': 'A FAZER',
         'Observacoes': '',
-      })[c] || ''));
+      }));
     });
 
   if (!novos.length) return toast('Todas as tarefas do modelo já existem neste lançamento.', true);
@@ -1858,16 +1899,45 @@ async function gerarTarefas(){
    padrão. É o que permite começar de uma planilha em branco.
    ===================================================================== */
 
+function colunasFaltando(){
+  const out = [];
+  Object.keys(TABS).forEach(k => {
+    const nome = TABS[k].name;
+    if ((DB._faltando || []).indexOf(nome) >= 0) return;   // a aba inteira falta
+    const atual = (DB._cab || {})[k] || [];
+    if (!atual.length) return;
+    const novas = (COLS[nome] || []).filter(c => atual.indexOf(c) < 0);
+    if (novas.length) out.push({ chave:k, nome, atual, novas });
+  });
+  return out;
+}
+
 async function prepararPlanilha(){
   if (!podeEditar) return toast('Sua conta não tem permissão para editar esta planilha.', false);
   const faltando = DB._faltando || [];
-  if (!faltando.length) return toast('A planilha já está com todas as abas.', true);
-  if (!confirm(`Criar na planilha as abas que faltam?\n\n${faltando.join('\n')}`)) return;
+  const colunas = colunasFaltando();
+  if (!faltando.length && !colunas.length) return toast('A planilha já está em dia.', true);
+
+  const aviso = []
+    .concat(faltando.length ? ['Abas a criar:', ...faltando.map(t => '  · ' + t)] : [])
+    .concat(colunas.length ? ['Colunas a acrescentar:',
+      ...colunas.map(c => '  · ' + c.nome + ': ' + c.novas.join(', '))] : []);
+  if (!confirm('Ajustar a planilha?\n\n' + aviso.join('\n'))) return;
 
   const btn = document.getElementById('prepararBtn');
   btn.disabled = true; btn.textContent = 'Preparando…';
   try {
-    await apiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`, {
+    /* Coluna nova entra no FIM do cabeçalho, nunca no meio: assim nenhum
+       dado que já está lá muda de lugar. A gravação segue o cabeçalho. */
+    for (const c of colunas){
+      const todas = c.atual.concat(c.novas);
+      await apiFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/`
+          + `${encodeURIComponent(c.nome)}!A1:${colLetter(todas.length)}1?valueInputOption=USER_ENTERED`,
+        { method:'PUT', headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+          body: JSON.stringify({ values:[todas] }) });
+    }
+    if (faltando.length) await apiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`, {
       method:'POST',
       headers:{ Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
       body: JSON.stringify({ requests: faltando.map(t => ({ addSheet:{ properties:{ title:t } } })) }),
@@ -1890,7 +1960,7 @@ async function prepararPlanilha(){
       );
       await appendRows(t, linhas);
     }
-    toast('Planilha preparada.', true);
+    toast('Planilha em dia.', true);
     await refresh();
   } catch(e){ toast('Erro ao preparar: ' + e.message, false); }
   finally { btn.disabled = false; btn.textContent = 'Preparar planilha'; }
@@ -2098,9 +2168,11 @@ function applyEditingUI(){
     const el = document.getElementById(id);
     if (el) el.style.display = (logado && podeEditar) ? '' : 'none';
   });
-  /* "Preparar planilha" só aparece enquanto faltar alguma aba. */
+  /* "Preparar planilha" aparece enquanto faltar alguma aba OU alguma coluna. */
+  const pendente = (DB._faltando || []).length
+    || (typeof colunasFaltando === 'function' && colunasFaltando().length);
   document.getElementById('prepararBtn').style.display =
-    (logado && podeEditar && (DB._faltando || []).length) ? '' : 'none';
+    (logado && podeEditar && pendente) ? '' : 'none';
   document.getElementById('sheetBtn').href = URL_PLANILHA;
 }
 
@@ -2190,6 +2262,9 @@ async function refresh(){
     if (!planilhaPronta && podeEditar)
       toast(`Faltam abas nesta planilha (${(DB._faltando||[]).join(', ')}). `
           + 'Clique em "Preparar planilha" para criar.', false);
+    else if (podeEditar && colunasFaltando().length)
+      toast('A planilha ganhou colunas novas nesta versão. Clique em "Preparar planilha" '
+          + 'para acrescentá-las — nada do que já está lá se mexe.', false);
     if (!podeEditar && !avisouLeitura){
       avisouLeitura = true;
       toast('Esta conta abre o painel, mas não tem permissão para editar a planilha. '
